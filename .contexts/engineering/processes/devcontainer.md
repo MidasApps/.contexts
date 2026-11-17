@@ -18,7 +18,7 @@ Referências relacionadas: `@.contexts/engineering/decisions/0006-devcontainer-m
 
 Dois motivos, nesta ordem:
 
-1. **Segunda conta do Claude Code, isolada da do host.** O container tem o próprio Claude Code (CLI e extensão do VS Code), com conta, configuração, histórico, plugins e MCPs próprios. A conta do host continua no host. As duas trabalham no mesmo projeto ao mesmo tempo, e só a do container roda sem confirmações.
+1. **Segunda conta do Claude Code, isolada da do host.** O container tem o próprio Claude Code (CLI e extensão do VS Code), com conta, configuração, histórico, plugins e MCPs próprios. A conta do host continua no host. As duas trabalham no mesmo projeto ao mesmo tempo, e só a do container pode rodar sem confirmações (bypass, escolha do projeto).
 2. **Paridade dev↔prod.** O container de dev e a imagem de deploy saem do **mesmo `Dockerfile`**, da mesma base e com o mesmo runtime. O que o dev testa é o que vai para a nuvem (ADR 0006).
 
 O container de dev **não é um quinto ambiente**. Ele é uma forma de rodar o ambiente `local` de `@.contexts/engineering/processes/environments.md` §1: dados sintéticos, emuladores, `APP_ENV=local`, `NODE_ENV=development`. Todas as regras de `local` continuam valendo, inclusive nunca apontar para `dev`, `staging` ou `prod` reais.
@@ -44,7 +44,7 @@ Regras:
 - **`prod` não depende do container de dev.** Script de firewall e lista de domínios entram no estágio `dev` por um contexto de build à parte; o build de `prod` funciona sem ele e não copia nada de `.devcontainer/`.
 - **`Dockerfile` existente sem marcadores não é sobrescrito.** A reestruturação em estágios (preservando o build de produção) é proposta como diff e só é gravada com OK do dono.
 
-**Exceção: paridade `dev-only`.** Projeto sem imagem de deploy própria (ex.: só Firebase Functions, cujo runtime é do Google, ADR 0004 E1) pode optar por um `Dockerfile` só de dev em `.devcontainer/`. É uma divergência consciente: vale a mesma base pinada, mas não há `prod` para comparar. Registrar o motivo no README gerado.
+**Exceção: paridade `dev-only`.** Projeto sem imagem de deploy própria (ex.: só Firebase Functions, cujo runtime é do Google, ADR 0004 E1) pode optar por um `Dockerfile` só de dev em `.devcontainer/`. É uma divergência consciente: vale a mesma base pinada, mas não há `prod` para comparar. Registrar o motivo no PR que adota o `dev-only` (exceção prevista no ADR 0006, item 2).
 
 ### 2.2. Serviços de apoio sobem junto e são acessados pelo nome
 
@@ -52,7 +52,7 @@ Banco (Postgres com pgvector, imagem da `@.contexts/engineering/MEMORY.md`), emu
 
 - O app no container fala com eles **pelo nome do serviço** (`postgres:5432`, `firebase:8080`), nunca por `localhost` do host.
 - Os endereços entram como **variáveis de ambiente** no serviço do workspace (`DATABASE_URL`, `FIRESTORE_EMULATOR_HOST`…), seguindo `@.contexts/engineering/processes/environments.md` §4–§5: o código lê o `env` validado no boot, não um endereço literal.
-- Serviços de apoio **não publicam portas no host**. Encaminhamento para o navegador do host é escolha explícita (`forwardPorts`).
+- Serviços de apoio **gerados pela skill** não publicam portas no host; um compose do projeto reaproveitado pode publicar, e a skill avisa quando a porta colide com o host. Encaminhamento para o navegador do host é escolha explícita (`forwardPorts`).
 - Emuladores escutam em `0.0.0.0` e usam projeto `demo-*`, que não toca a nuvem. A troca de `host` no `firebase.json` do projeto é mostrada como diff antes de gravar.
 - Credenciais dos serviços de apoio (`postgres/postgres`) são **só de desenvolvimento local**. Não são segredo, não vão para outro ambiente e não substituem `@.contexts/engineering/contracts/secrets.md`.
 - Compose que o projeto já tem é **reaproveitado**, não duplicado: entra na lista de arquivos do devcontainer, e serviço do catálogo com o mesmo nome não é acrescentado.
@@ -131,11 +131,11 @@ Para reduzir a exposição: pasta compartilhada menor ou desligada; firewall lig
 
 ## 5. Firewall de saída
 
-Opcional, escolhido por dev em `devcontainer.local.env`. Ligado, aplica **default-deny** na saída: só passam DNS, SSH, o GitHub e os domínios da lista de permissão (os exigidos pelo Claude Code, o registro de pacotes, o VS Code e os domínios extras do projeto).
+Opcional, escolhido por dev em `devcontainer.local.env`. Ligado, aplica **default-deny** na saída: só passam DNS, SSH, a rede do host (que inclui a rede do compose, então serviços como `postgres` e `firebase` seguem acessíveis pelo nome), o GitHub e os domínios da lista de permissão (os exigidos pelo Claude Code, o registro de pacotes, o VS Code e os domínios extras do projeto).
 
 - A lista de permissão é **copiada para dentro da imagem**, fora do workspace. Quem está dentro do container não consegue ampliá-la; mudar exige editar a lista no host e reconstruir.
 - Domínios extras do projeto são resposta versionada (`devcontainer.answers.env`): todo dev com firewall ligado tem a mesma lista.
-- Só a falha em resolver a API da Anthropic aborta a inicialização; outros domínios que não resolvem viram aviso.
+- Entre os domínios da lista, só `api.anthropic.com` aborta a inicialização se não resolver; os demais viram aviso. Falhas de infraestrutura do próprio firewall (faixas do GitHub, rede do host, verificação final) também abortam.
 - **Troca:** com o firewall ligado, ferramentas que buscam páginas a partir do container (`WebFetch`, pesquisa na web) falham fora da lista. Projetos que dependem disso deixam o firewall desligado e compensam com pasta compartilhada menor e repositório confiável (§4.2).
 
 ---
@@ -157,7 +157,7 @@ Opcional, escolhida por dev (`parent`, um caminho absoluto, ou `off`). Montada n
 - **Rebuild Container** (reabrir não basta) quando mudar: `Dockerfile` (qualquer estágio usado pelo dev), lista de permissão do firewall, firewall ligado/desligado, pasta compartilhada ou qualquer montagem.
 - **Ajustar escolhas:** rodar a skill `devcontainer` de novo. As respostas gravadas viram os defaults, cada diferença com o modelo é perguntada (manter, ajustar ou ver diff), e só os blocos marcados e os arquivos de `.devcontainer/` são regenerados.
 - **Atualizar runtime:** bump de patch na `@.contexts/engineering/MEMORY.md` → atualizar o pin do `FROM` do estágio `base` (ADR 0006) → Rebuild. Dev e prod sobem juntos.
-- **Validar a imagem de deploy** com `docker build --target prod` sempre que `base` mudar, antes do PR (`@.contexts/engineering/processes/deploy.md`).
+- **Validar a imagem de deploy** com `docker build --target prod` sempre que `base` mudar, antes do PR (ADR 0006).
 - **Revisar em PR** como qualquer mudança de infraestrutura: `devcontainer.answers.env`, `Dockerfile` e `.devcontainer/` são versionados; `devcontainer.local.env`, `.devcontainer/.env` e o Compose da pasta compartilhada não podem aparecer no `git status`.
 
 ---

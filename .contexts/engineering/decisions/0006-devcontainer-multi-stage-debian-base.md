@@ -46,7 +46,7 @@ As ferramentas do container de dev são distribuídas para glibc/Debian: o insta
 **Opção 3.** É a única que cumpre o driver principal (paridade) sem custo funcional; o custo é só tamanho de imagem.
 
 1. A imagem base Docker de app e CI do framework é **Debian slim**. Para Node: **`node:<pin>-trixie-slim`**, onde `<pin>` é a versão de Node da `MEMORY.md` (hoje `node:26.10.0-trixie-slim`, conferida no Docker Hub em 2026-11-17). Bump de patch do Node atualiza a tag junto com a `MEMORY.md` e não pede ADR novo.
-2. Projeto com container de dev usa **um** `Dockerfile` com estágios `base` → `dev` e `base` → `prod`.
+2. Projeto com container de dev usa **um** `Dockerfile` com estágios `base` → `dev` e `base` → `prod`. Exceção: projeto sem imagem de deploy própria (ex.: só Firebase Functions, runtime do Google, E1) pode usar um `Dockerfile` só de dev em `.devcontainer/` (`dev-only`), na mesma base pinada, com o motivo registrado no PR.
 3. O estágio `dev` é gerado pela skill `devcontainer` entre marcadores no `Dockerfile`; `base` e `prod` pertencem ao projeto (sem deploy existente, `prod` sai como esqueleto com TODO).
 
 ## Consequences
