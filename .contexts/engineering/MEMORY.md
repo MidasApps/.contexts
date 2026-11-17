@@ -9,7 +9,7 @@
 > [`stacks/VERSIONS.md`](stacks/VERSIONS.md). Um projeto consumidor compara o
 > `package.json` dele com essa tabela antes de tratar a linha como fato local.
 
-**ADRs:** [0001](decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md) (harness, IDs, secrets), [0002](decisions/0002-baseline-2026-09-version-and-naming-alignment.md) (pins e nomes entre camadas), [0003](decisions/0003-cross-doc-convention-conflicts-resolved.md) (qual documento vence em cada conflito) e [0004](decisions/0004-latest-stable-baseline-and-documented-exceptions.md) (política de última estável + exceções E1–E5) e [0005](decisions/0005-firestore-document-ids-use-automatic-ids.md) (ID automático no Firestore; ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`).
+**ADRs:** [0001](decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md) (harness, IDs, secrets), [0002](decisions/0002-baseline-2026-09-version-and-naming-alignment.md) (pins e nomes entre camadas), [0003](decisions/0003-cross-doc-convention-conflicts-resolved.md) (qual documento vence em cada conflito), [0004](decisions/0004-latest-stable-baseline-and-documented-exceptions.md) (política de última estável + exceções E1–E5), [0005](decisions/0005-firestore-document-ids-use-automatic-ids.md) (ID automático no Firestore; ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`) e [0006](decisions/0006-devcontainer-multi-stage-debian-base.md) (imagem Docker `node:26.10.0-trixie-slim`; `Dockerfile` em estágios `base` → `dev`/`prod`).
 
 ## Matriz de compatibilidade (baseline de produção)
 
@@ -150,7 +150,7 @@ Stack pinado para ser **mutuamente compatível**. Não subir uma major isolada s
 - [monitoring](processes/monitoring.md) — Stack OTel, SLOs com error budget, on-call rotation
 - [rollback](processes/rollback.md) — Flag flip > deploy revert > forward fix; expand-and-contract enable
 
-## Decisions — 5 ADRs + índice
+## Decisions — 6 ADRs + índice
 
 - [README](decisions/README.md) — formato e numeração dos ADRs
 - [0001 — Baseline 2026-07 + harness DDC](decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md) — uuidv7 no Postgres, using-ddc, plans, verification, hooks, remoção guard-secrets
@@ -158,6 +158,7 @@ Stack pinado para ser **mutuamente compatível**. Não subir uma major isolada s
 - [0003 — Conflitos de convenção](decisions/0003-cross-doc-convention-conflicts-resolved.md) — envelope de erro, schema, `views`, testes colocados, `function`/barrel, frontmatter: quem vence
 - [0004 — Última estável + exceções](decisions/0004-latest-stable-baseline-and-documented-exceptions.md) — Node 26 como baseline; E1 Functions `nodejs24`, E2 typescript-eslint, E3 ESLint 9, E4 `@mastra/evals`, E5 Playwright CT
 - [0005 — IDs do Firestore](decisions/0005-firestore-document-ids-use-automatic-ids.md) — ID automático no Firestore (ULID é monotônico e gera hotspot); ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`
+- [0006 — Imagem Debian slim + estágios dev/prod](decisions/0006-devcontainer-multi-stage-debian-base.md) — `node:26.10.0-trixie-slim` em `dev` e `prod` (supersede em parte a imagem Alpine da 0004); estágio `dev` gerado pela skill `devcontainer`
 
 ---
 

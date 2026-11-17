@@ -3,7 +3,7 @@ title: Node.js
 type: stacks
 category: runtime
 version: 26.10.0
-last_updated: 2026-09-28
+last_updated: 2026-11-17
 status: current
 upstream: https://nodejs.org/docs/latest-v26.x/api/
 supersedes: node@24
@@ -265,7 +265,7 @@ const worker = new Worker(new URL('./heavy.ts', import.meta.url));
 - `volta` (se em uso): `"volta": { "node": "26.x.x" }`.
 - Tipos: `@types/node@26` (última: 26.6.3).
 - CI: usar `actions/setup-node@v7` (última em 2026-09-28) com `node-version-file: .nvmrc` (ou `node-version: '26'` explícito, coerente com `.nvmrc`).
-- Docker: imagem base `node:26-alpine` (ou `node:26-slim` se nativos forem necessários).
+- Docker: imagem base `node:26.10.0-trixie-slim` (Debian slim, a mesma em `dev` e `prod`; ver [ADR 0006](../../decisions/0006-devcontainer-multi-stage-debian-base.md)).
 
 ```yaml
 - uses: actions/setup-node@v7
@@ -273,7 +273,7 @@ const worker = new Worker(new URL('./heavy.ts', import.meta.url));
 ```
 
 ```dockerfile
-FROM node:26-alpine
+FROM node:26.10.0-trixie-slim AS base
 ```
 
 ## Exceção: Firebase Functions (nodejs24)

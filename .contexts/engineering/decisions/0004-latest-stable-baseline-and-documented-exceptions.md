@@ -5,6 +5,7 @@
 - **Deciders:** projeto DDC / dono do framework
 - **Tags:** `engineering`, `stacks`, `versions`, `ssot`
 - **Supersedes:** a linha de runtime da matriz da [0002](0002-baseline-2026-09-version-and-naming-alignment.md) (Node 24 como baseline, Node 26 fora). Os demais pins da 0002 já estavam na última estável e permanecem.
+- **Superseded in part by:** [0006](0006-devcontainer-multi-stage-debian-base.md) (imagem Docker `node:26-alpine` → `node:26.10.0-trixie-slim`)
 
 ## Context
 

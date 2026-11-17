@@ -17,7 +17,7 @@ Levar código para um ambiente alvo de forma previsível, reversível, observáv
 - **Health checks:** liveness + readiness. Sem readiness = router manda tráfego pra container morto.
 - **Migrations** rodam **antes** do deploy do código novo, e o código novo é compatível com schema velho e novo (ver rule `migration`).
 - **Rollback path** documentado e testado antes de cada deploy não-trivial.
-- **Runtime (ADR 0004):** build/CI/Docker em Node 26 (`node:26-alpine`); Functions deployam em `nodejs24` (exceção E1). Pins em `@.contexts/engineering/MEMORY.md`.
+- **Runtime (ADR 0004, imagem pela ADR 0006):** build/CI/Docker em Node 26 (`node:26.10.0-trixie-slim`, Debian slim em `dev` e `prod`); Functions deployam em `nodejs24` (exceção E1). Pins em `@.contexts/engineering/MEMORY.md`.
 - **Observability:** janela de 30 min pós-deploy com erro/latência/throughput (tabela "Ação ligada ao 5xx" em `processes/monitoring.md`). Alertas configurados antes de deploy de risco.
 - **Smoke tests** automáticos pós-deploy (login, criação do recurso principal, leitura paginada); falha na janela de 30 min → rollback automático.
 - **Janela de deploy:** evitar sexta à noite/feriados para mudanças de risco; combinar com on-call.
