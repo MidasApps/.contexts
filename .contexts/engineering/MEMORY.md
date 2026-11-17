@@ -139,7 +139,7 @@ Stack pinado para ser **mutuamente compatível**. Não subir uma major isolada s
 - [events](contracts/events.md) — Envelope CloudEvents-like; **eventId = ULID** (wire); `aggregateId` = id do store; outbox TEXT
 - [secrets](contracts/secrets.md) — Secret Manager, rotação 90d, validação Zod no boot
 
-## Processes — 8 fluxos operacionais
+## Processes — 9 fluxos operacionais
 
 - [git](processes/git.md) — Trunk-Based, squash merge, rebase sync, main protegida
 - [commits](processes/commits.md) — Conventional Commits 1.0.0, types/scope/breaking
@@ -149,6 +149,7 @@ Stack pinado para ser **mutuamente compatível**. Não subir uma major isolada s
 - [environments](processes/environments.md) — local/dev/staging/prod, paridade 12-factor, isolamento GCP
 - [monitoring](processes/monitoring.md) — Stack OTel, SLOs com error budget, on-call rotation
 - [rollback](processes/rollback.md) — Flag flip > deploy revert > forward fix; expand-and-contract enable
+- [devcontainer](processes/devcontainer.md) — Container de dev com segunda conta do Claude, Dockerfile base/dev/prod, serviços por nome
 
 ## Decisions — 6 ADRs + índice
 
