@@ -62,17 +62,44 @@ assert_no_file() {
   fi
 }
 
-# run_test <nome> <função>
+# Comando inexistente (127) ou não executável (126) dentro do teste é quebra do teste, não
+# resultado: sem isto o teste segue e pode terminar "ok".
+_test_on_err() {
+  local status="$1" command="$2"
+  case "$status" in
+    126 | 127)
+      TEST_CRASHED=1
+      printf '    crash: status %s em: %s\n' "$status" "$command" >&2
+      ;;
+  esac
+}
+
+# Roda no EXIT da subshell do teste: limpa o TEST_TMPROOT e, se a função não chegou ao fim
+# (exit no meio do teste), troca o status por 3 para que conte como falha.
+_test_on_exit() {
+  rm -rf "$TEST_TMPROOT"
+  if [ "$TEST_COMPLETED" != 1 ]; then
+    printf '    crash: o teste saiu antes de terminar\n' >&2
+    exit 3
+  fi
+}
+
+# run_test <nome> <função>: passa só se a função chega ao fim, retorna 0, não quebrou e
+# nenhuma asserção falhou.
 run_test() {
   local name="$1" fn="$2" status
   (
-    TEST_FAILURES=0
+    TEST_FAILURES=0 TEST_CRASHED=0 TEST_COMPLETED=0
     TEST_TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/dc-test.XXXXXX")" || exit 1
     export TEST_TMPROOT
-    # O trap garante a limpeza mesmo se o teste chamar exit.
-    trap 'rm -rf "$TEST_TMPROOT"' EXIT
+    trap _test_on_exit EXIT
+    set -E # o trap de ERR vale dentro das funções chamadas pelo teste
+    trap '_test_on_err "$?" "$BASH_COMMAND"' ERR
     "$fn"
-    [ "$TEST_FAILURES" -eq 0 ]
+    fn_status=$?
+    trap - ERR
+    TEST_COMPLETED=1
+    [ "$fn_status" -eq 0 ] && [ "$TEST_CRASHED" -eq 0 ] && [ "$TEST_FAILURES" -eq 0 ]
   )
   status=$?
   if [ "$status" -eq 0 ]; then

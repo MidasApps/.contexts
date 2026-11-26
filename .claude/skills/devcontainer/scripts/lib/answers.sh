@@ -10,6 +10,9 @@
 # Segurança: o arquivo é lido com `source`, mas só depois de cada linha casar com uma
 # gramática estrita (KEY=valor sem expansão, comando ou til) e só numa subshell que devolve
 # os valores como texto. Nada de eval: o pai só aceita nomes da lista de chaves conhecidas.
+#
+# Locale: load_answers e validate_answers fixam LC_ALL=C (local à função). Em pt_BR.UTF-8,
+# [a-z] casa "ç" e "á", o que deixaria passar nome, pacote ou domínio acentuado.
 
 _DC_PROJECT_KEYS=(
   DC_SCHEMA_VERSION DC_PROJECT_NAME DC_APP_DIR DC_PARITY DC_BASE_IMAGE DC_DEV_USER
@@ -25,11 +28,12 @@ _DC_SERVICE_CATALOG=(postgres firebase)
 _DC_ANSWERS_FILE=devcontainer.answers.env
 _DC_LOCAL_FILE=devcontainer.local.env
 
-# Gramática de uma linha: valor entre aspas duplas sem $ ` \ ", entre aspas simples, ou
-# sem aspas só com caracteres que o shell não expande.
+# Gramática de uma linha: valor entre aspas duplas ou simples sem " ' $ ` \ ~ dentro, ou sem
+# aspas só com caracteres que o shell não expande. Mesma lista nos dois tipos de aspas, para
+# a regra caber numa frase da documentação e nenhum valor depender de qual aspa foi usada.
 _DC_RE_ASSIGN='^(DC_[A-Z0-9_]+)=(.*)$'
-_DC_RE_DQUOTED='^"[^"$`\\]*"$'
-_DC_RE_SQUOTED="^'[^']*'\$"
+_DC_RE_DQUOTED="^\"[^\"'\$\`\\\\~]*\"\$"
+_DC_RE_SQUOTED="^'[^\"'\$\`\\\\~]*'\$"
 _DC_RE_BARE='^[A-Za-z0-9_.,:/@+=%-]*$'
 _DC_RE_SKIP='^[[:space:]]*(#.*)?$'
 
@@ -50,6 +54,7 @@ _dc_in_list() {
 # --- Leitura -------------------------------------------------------------------------
 
 load_answers() {
+  local LC_ALL=C
   local repo="${1:-}" key
   if [ -z "$repo" ]; then
     printf 'load_answers: informe o diretório do repositório\n' >&2
@@ -133,6 +138,7 @@ _dc_accept_key() {
 # --- Validação -----------------------------------------------------------------------
 
 validate_answers() {
+  local LC_ALL=C
   local line
   _dc_errors=()
   _dc_error_keys=" "
@@ -214,33 +220,43 @@ _dc_validate_shared_folder() {
   fi
 }
 
-# DC_DEV_USER é não-root e segue a base: imagens node:* já trazem o usuário node; nas
-# demais a skill cria o usuário dev.
+# expected_dev_user <imagem> → imprime o usuário não-root do container para a base: node
+# quando o repositório da imagem é node (imagens oficiais já trazem esse usuário, uid 1000),
+# dev nas demais (a skill cria). Fonte única da regra: o validador e o Dockerfile usam esta.
+expected_dev_user() {
+  local name="${1%%@*}"
+  name="${name##*/}"
+  if [ "${name%%:*}" = node ]; then
+    printf 'node\n'
+  else
+    printf 'dev\n'
+  fi
+}
+
 _dc_validate_dev_user() {
-  local user="${DC_DEV_USER:-}" image="${DC_BASE_IMAGE:-}" name expected=dev
+  local user="${DC_DEV_USER:-}" image="${DC_BASE_IMAGE:-}" expected
   [ -n "$user" ] || return 0
   if [ "$user" = root ]; then
     _dc_error DC_DEV_USER "root não é permitido; o container roda com usuário não-root"
     return 0
   fi
   _dc_has_error DC_BASE_IMAGE && return 0
-  name="${image%%@*}"
-  name="${name##*/}"
-  [ "${name%%:*}" = node ] && expected=node
+  expected="$(expected_dev_user "$image")"
   [ "$user" = "$expected" ] ||
     _dc_error DC_DEV_USER "para a base $image o usuário é $expected (recebido: $user)"
 }
 
-# O arquivo versionado não pode carregar caminho absoluto: seria o caminho da máquina de
-# alguém num arquivo de todos (anti-objetivo do spec §2).
+# O arquivo versionado não pode carregar caminho do host: seria o caminho da máquina de
+# alguém num arquivo de todos (anti-objetivo do spec §2). Pega palavra que começa com / ou ~
+# e opção na forma --x=/caminho ou --x=~/caminho.
 _dc_validate_no_absolute_paths() {
   local key word words
   for key in "${_DC_PROJECT_KEYS[@]}"; do
     _dc_has_error "$key" && continue
     read -r -a words <<<"${!key:-}"
     for word in ${words[@]+"${words[@]}"}; do
-      if [[ $word == /* ]]; then
-        _dc_error "$key" "caminho absoluto ($word) no arquivo versionado; use caminho relativo ao repositório"
+      if [[ $word == /* || $word == "~"* || $word == *=/* || $word == *="~"* ]]; then
+        _dc_error "$key" "caminho do host ($word) no arquivo versionado; use caminho relativo ao repositório"
         break
       fi
     done
@@ -272,37 +288,44 @@ validate_pattern() {
   [[ $value =~ $re ]] || _dc_error "$key" "$3 (recebido: $value)"
 }
 
-# validate_relpath <chave>: relativo à raiz do repo, sem sair dela.
+# validate_relpath <chave>: relativo à raiz do repo, sem sair dela. Lista fechada de
+# caracteres porque o valor vai parar em YAML, JSON e linha de comando gerados.
 validate_relpath() {
   local key="$1" value="${!1:-}"
   [ -n "$value" ] || return 0
-  case "$value" in
-    /*) _dc_error "$key" "caminho absoluto ($value); use caminho relativo à raiz do repositório" ;;
-    "~"*) _dc_error "$key" "caminho com ~ ($value); use caminho relativo à raiz do repositório" ;;
-    *[[:space:]]*) _dc_error "$key" "caminho com espaço ($value) não é suportado" ;;
-  esac
+  if [[ $value == /* ]]; then
+    _dc_error "$key" "caminho absoluto ($value); use caminho relativo à raiz do repositório"
+  elif ! [[ $value =~ ^[A-Za-z0-9._/-]+$ ]]; then
+    _dc_error "$key" "caminho com caractere fora de A-Z a-z 0-9 . _ / - ($value)"
+  fi
   case "/$value/" in
     */../*) _dc_error "$key" "caminho sai do repositório com .. ($value)" ;;
   esac
 }
 
-# validate_image_tag <chave>: imagem com tag explícita (opcionalmente @digest), sem :latest.
+# validate_image_tag <chave>: repositório em minúsculas, tag explícita (nunca latest) e,
+# opcionalmente, @sha256:<64 hex>.
 validate_image_tag() {
-  local key="$1" value="${!1:-}" ref last tag
+  local key="$1" value="${!1:-}" ref digest="" last tag="" repo
   [ -n "$value" ] || return 0
   ref="${value%%@*}"
+  [ "$ref" = "$value" ] || digest="${value#*@}"
   last="${ref##*/}"
-  if ! [[ $ref =~ ^[A-Za-z0-9][A-Za-z0-9._/:-]*$ ]]; then
-    _dc_error "$key" "referência de imagem inválida ($value)"
-  elif [[ $last != *:* ]]; then
-    _dc_error "$key" "imagem sem tag explícita ($value); use por exemplo node:26.10.0-trixie-slim"
-  else
+  repo="$ref"
+  if [[ $last == *:* ]]; then
     tag="${last##*:}"
-    if [ "$tag" = latest ]; then
-      _dc_error "$key" "tag latest não fixa versão ($value); use a tag pinada"
-    elif ! [[ $tag =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]]; then
-      _dc_error "$key" "tag inválida ($value)"
-    fi
+    repo="${ref%:*}"
+  fi
+  if ! [[ $repo =~ ^[a-z0-9][a-z0-9._/:-]*$ ]]; then
+    _dc_error "$key" "repositório da imagem inválido ($value); use só minúsculas, dígitos, . _ - / e :porta"
+  elif [ -z "$tag" ]; then
+    _dc_error "$key" "imagem sem tag explícita ($value); use por exemplo node:26.10.0-trixie-slim"
+  elif [ "$tag" = latest ]; then
+    _dc_error "$key" "tag latest não fixa versão ($value); use a tag pinada"
+  elif ! [[ $tag =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]]; then
+    _dc_error "$key" "tag inválida ($value)"
+  elif [ -n "$digest" ] && ! [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]; then
+    _dc_error "$key" "digest fora do formato sha256:<64 hex> ($value)"
   fi
 }
 

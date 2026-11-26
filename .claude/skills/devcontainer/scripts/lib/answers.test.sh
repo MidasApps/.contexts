@@ -215,6 +215,122 @@ test_example_answers_files_are_valid() {
   assert_eq "" "$VALIDATION_ERR" "stderr"
 }
 
+# Primeiro locale UTF-8 instalado em que [a-z] costuma casar letra acentuada; vazio se não há.
+utf8_locale() {
+  local wanted have
+  have="$(locale -a 2>/dev/null)"
+  for wanted in pt_BR.UTF-8 pt_BR.utf8 en_US.UTF-8 en_US.utf8 C.UTF-8 C.utf8; do
+    if printf '%s\n' "$have" | grep -qx "$wanted"; then
+      printf '%s' "$wanted"
+      return 0
+    fi
+  done
+}
+
+test_rejects_accented_values_under_utf8_locale() {
+  local repo locale_name
+  locale_name="$(utf8_locale)"
+  [ -n "$locale_name" ] && export LC_ALL="$locale_name"
+  repo="$(make_project node)"
+  write_answers "$repo" 'DC_PROJECT_NAME="açaí"' 'DC_SYSTEM_PACKAGES="pãcote"' \
+    'DC_FIREWALL_EXTRA_DOMAINS="exémplo.com"' 'DC_APP_DIR="ção"'
+  validate_repo "$repo"
+  assert_eq 2 "$VALIDATION_STATUS" "exit (locale ${locale_name:-atual})"
+  assert_contains "$VALIDATION_ERR" "DC_PROJECT_NAME:" "nome acentuado"
+  assert_contains "$VALIDATION_ERR" "DC_SYSTEM_PACKAGES:" "pacote acentuado"
+  assert_contains "$VALIDATION_ERR" "DC_FIREWALL_EXTRA_DOMAINS:" "domínio acentuado"
+  assert_contains "$VALIDATION_ERR" "DC_APP_DIR:" "caminho acentuado"
+}
+
+test_expected_dev_user_follows_base_image() {
+  assert_eq node "$(expected_dev_user node:26.10.0-trixie-slim)" "node:*"
+  assert_eq node "$(expected_dev_user docker.io/library/node:26.10.0-trixie-slim)" "node com registry"
+  assert_eq dev "$(expected_dev_user python:3.13-slim-trixie)" "python"
+  assert_eq dev "$(expected_dev_user acme/mynode:1.0)" "nome que só contém node"
+}
+
+test_rejects_dev_user_not_matching_node_rule() {
+  local repo
+  repo="$(make_project node)"
+  write_answers "$repo" 'DC_DEV_USER=dev'
+  validate_repo "$repo"
+  assert_eq 2 "$VALIDATION_STATUS" "dev em base node"
+  assert_contains "$VALIDATION_ERR" "DC_DEV_USER:" "erro dev em base node"
+  write_answers "$repo" 'DC_BASE_IMAGE=python:3.13-slim-trixie' 'DC_DEV_USER=node'
+  validate_repo "$repo"
+  assert_eq 2 "$VALIDATION_STATUS" "node em base python"
+  assert_contains "$VALIDATION_ERR" "DC_DEV_USER:" "erro node em base python"
+}
+
+test_quoted_values_forbid_expansion_characters() {
+  local repo line
+  repo="$(make_project node)"
+  for line in "DC_INSTALL_DEPS_CMD='\$(touch $TEST_TMPROOT/sq)'" \
+    "DC_INSTALL_DEPS_CMD='\`touch $TEST_TMPROOT/bq\`'" \
+    "DC_INSTALL_DEPS_CMD='a\\b'" "DC_INSTALL_DEPS_CMD='~/x'" \
+    'DC_INSTALL_DEPS_CMD="cd ~/x"' "DC_APP_DIR='a\"b'"; do
+    write_answers "$repo" "$line"
+    validate_repo "$repo"
+    assert_eq 2 "$VALIDATION_STATUS" "exit para $line"
+    assert_contains "$VALIDATION_ERR" "DC_ANSWERS_FILE:" "gramática para $line"
+  done
+  assert_no_file "$TEST_TMPROOT/sq" "aspas simples não executam"
+  assert_no_file "$TEST_TMPROOT/bq" "crase não executa"
+}
+
+test_relpath_accepts_only_safe_characters() {
+  local repo
+  repo="$(make_project node)"
+  write_answers "$repo" 'DC_APP_DIR="a;b"' "DC_PROJECT_COMPOSE='x;y'"
+  validate_repo "$repo"
+  assert_eq 2 "$VALIDATION_STATUS" "exit"
+  assert_contains "$VALIDATION_ERR" "DC_APP_DIR:" "app dir com ;"
+  assert_contains "$VALIDATION_ERR" "DC_PROJECT_COMPOSE:" "compose com ;"
+  write_answers "$repo" 'DC_APP_DIR=apps/web-1' 'DC_PROJECT_COMPOSE=infra/compose.dev.yml'
+  validate_repo "$repo"
+  assert_eq 0 "$VALIDATION_STATUS" "caminhos comuns aceitos"
+}
+
+test_validates_image_digest_and_lowercase_repository() {
+  local repo value digest
+  digest="sha256:$(printf '%064d' 0 | tr 0 a)"
+  repo="$(make_project node)"
+  for value in Node:26.10.0-trixie-slim 'node:26.10.0-trixie-slim@sha256:abc' \
+    "node:26.10.0-trixie-slim@md5:$(printf '%064d' 0)"; do
+    write_answers "$repo" "DC_BASE_IMAGE=$value"
+    validate_repo "$repo"
+    assert_eq 2 "$VALIDATION_STATUS" "exit para $value"
+    assert_contains "$VALIDATION_ERR" "DC_BASE_IMAGE:" "erro para $value"
+  done
+  write_answers "$repo" "DC_BASE_IMAGE=node:26.10.0-trixie-slim@$digest"
+  validate_repo "$repo"
+  assert_eq 0 "$VALIDATION_STATUS" "digest sha256 válido"
+}
+
+test_flags_host_paths_inside_words_of_versioned_file() {
+  local repo
+  repo="$(make_project node)"
+  write_answers "$repo" 'DC_INSTALL_DEPS_CMD="pnpm install --dir=/home/someone/app"'
+  validate_repo "$repo"
+  assert_eq 2 "$VALIDATION_STATUS" "exit para =/"
+  assert_contains "$VALIDATION_ERR" "DC_INSTALL_DEPS_CMD:" "=/ no comando"
+  # ~ não passa pela gramática do arquivo; o validador também o recusa se o valor vier
+  # de outro lugar (defesa em profundidade).
+  write_answers "$repo"
+  load_answers "$repo"
+  DC_INSTALL_DEPS_CMD='cd ~/app'
+  validate_answers 2>"$TEST_TMPROOT/err"
+  assert_eq 2 "$?" "exit para ~"
+  assert_contains "$(cat "$TEST_TMPROOT/err")" "DC_INSTALL_DEPS_CMD:" "palavra com ~"
+}
+
+run_test "rejects accented values under a UTF-8 locale" test_rejects_accented_values_under_utf8_locale
+run_test "expected dev user follows the base image" test_expected_dev_user_follows_base_image
+run_test "rejects dev user not matching the node rule" test_rejects_dev_user_not_matching_node_rule
+run_test "quoted values forbid expansion characters" test_quoted_values_forbid_expansion_characters
+run_test "relative paths accept only safe characters" test_relpath_accepts_only_safe_characters
+run_test "validates image digest and lowercase repository" test_validates_image_digest_and_lowercase_repository
+run_test "flags host paths inside words of the versioned file" test_flags_host_paths_inside_words_of_versioned_file
 run_test "example answers files are valid" test_example_answers_files_are_valid
 run_test "accepts a minimal valid answers file" test_accepts_minimal_valid_answers
 run_test "rejects DC_APP_DIR that escapes the repo" test_rejects_app_dir_escaping_repo
