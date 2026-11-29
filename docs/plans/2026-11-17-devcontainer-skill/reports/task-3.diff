@@ -1,0 +1,175 @@
+.claude/skills/devcontainer/scripts/lib/answers.sh | 340 +++++++++++++++++++++
+ .../devcontainer/scripts/lib/answers.test.sh       | 233 ++++++++++++++
+ .claude/skills/devcontainer/scripts/lib/testing.sh | 224 ++++++++++++++
+ .../devcontainer/templates/answers.env.example     |  54 ++++
+ .../devcontainer/templates/local.env.example       |  23 ++
+ 5 files changed, 874 insertions(+)
+
+--- Changes ---
+
+📄 .claude/skills/devcontainer/scripts/lib/answers.sh
+  @@ -0,0 +1,340 @@
+  +# Leitura e validação dos arquivos de respostas da skill devcontainer (bash 4+, sem jq).
+  +#
+  +#   load_answers <repo>   exporta DC_* de <repo>/.devcontainer/devcontainer.answers.env
+  +#                         (versionado) e devcontainer.local.env (do dev, opcional), com defaults
+  +#   validate_answers      imprime em stderr todos os erros, "DC_X: motivo" um por linha;
+  +#                         retorna 2 se houver algum, 0 se não
+  +#
+  +# Esquema e doutrina: .contexts/engineering/processes/devcontainer.md §2.3.
+  +#
+  +# Segurança: o arquivo é lido com `source`, mas só depois de cada linha casar com uma
+  +# gramática estrita (KEY=valor sem expansão, comando ou til) e só numa subshell que devolve
+  +# os valores como texto. Nada de eval: o pai só aceita nomes da lista de chaves conhecidas.
+  +
+  +_DC_PROJECT_KEYS=(
+  +  DC_SCHEMA_VERSION DC_PROJECT_NAME DC_APP_DIR DC_PARITY DC_BASE_IMAGE DC_DEV_USER
+  +  DC_SYSTEM_PACKAGES DC_SERVICES DC_PROJECT_COMPOSE DC_FORWARD_PORTS DC_INSTALL_DEPS_CMD
+  +  DC_VSCODE_EXTENSIONS DC_BYPASS_PERMISSIONS DC_FIREWALL_EXTRA_DOMAINS
+  +)
+  +_DC_LOCAL_KEYS=(DC_CLAUDE_MARKETPLACES DC_CLAUDE_PLUGINS DC_SHARED_FOLDER DC_FIREWALL)
+  +_DC_REQUIRED_KEYS=(
+  +  DC_SCHEMA_VERSION DC_PROJECT_NAME DC_APP_DIR DC_PARITY DC_BASE_IMAGE DC_DEV_USER
+  +  DC_BYPASS_PERMISSIONS
+  +)
+  +_DC_SERVICE_CATALOG=(postgres firebase)
+  +_DC_ANSWERS_FILE=devcontainer.answers.env
+  +_DC_LOCAL_FILE=devcontainer.local.env
+  +
+  +# Gramática de uma linha: valor entre aspas duplas sem $ ` \ ", entre aspas simples, ou
+  +# sem aspas só com caracteres que o shell não expande.
+  +_DC_RE_ASSIGN='^(DC_[A-Z0-9_]+)=(.*)$'
+  ... (truncated)
+  +340 -0
+
+📄 .claude/skills/devcontainer/scripts/lib/answers.test.sh
+  @@ -0,0 +1,233 @@
+  +# Testes de lib/answers.sh. Rodar: bash .claude/skills/devcontainer/scripts/lib/answers.test.sh
+  +set -u
+  +
+  +LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  +source "$LIB_DIR/testing.sh"
+  +source "$LIB_DIR/answers.sh"
+  +
+  +# Respostas mínimas válidas; linhas extras vêm depois e, como o arquivo é lido com source,
+  +# a última atribuição de uma chave vence.
+  +write_answers() {
+  +  local repo="$1"
+  +  shift
+  +  mkdir -p "$repo/.devcontainer"
+  +  {
+  +    printf '%s\n' \
+  +      'DC_SCHEMA_VERSION=1' \
+  +      'DC_PROJECT_NAME=sample-app' \
+  +      'DC_APP_DIR=.' \
+  +      'DC_PARITY=stages' \
+  +      'DC_BASE_IMAGE=node:26.10.0-trixie-slim' \
+  +      'DC_DEV_USER=node' \
+  +      'DC_BYPASS_PERMISSIONS=on'
+  +    [ "$#" -gt 0 ] && printf '%s\n' "$@"
+  +  } >"$repo/.devcontainer/devcontainer.answers.env"
+  +}
+  +
+  +write_local() {
+  +  local repo="$1"
+  +  shift
+  +  mkdir -p "$repo/.devcontainer"
+  ... (truncated)
+  +233 -0
+
+📄 .claude/skills/devcontainer/scripts/lib/testing.sh
+  @@ -0,0 +1,224 @@
+  +# Helpers de teste da skill devcontainer (bash puro, sem dependências).
+  +#
+  +# Uso num arquivo *.test.sh:
+  +#   source "$(dirname "${BASH_SOURCE[0]}")/lib/testing.sh"
+  +#   test_something() { local dir; dir="$(make_project node)"; assert_file "$dir/package.json"; }
+  +#   run_test "does something" test_something
+  +#   finish
+  +#
+  +# Cada run_test roda o teste numa subshell com TEST_TMPROOT próprio (mktemp -d), apagado ao
+  +# final: variáveis exportadas, cd e arquivos de um teste não vazam para o próximo.
+  +
+  +TESTS_PASSED=0
+  +TESTS_FAILED=0
+  +# Falhas de asserção do teste corrente (ou de asserções soltas, fora de run_test).
+  +TEST_FAILURES=0
+  +
+  +_test_fail() {
+  +  TEST_FAILURES=$((TEST_FAILURES + 1))
+  +  printf '    assert: %s\n' "$1" >&2
+  +}
+  +
+  +# assert_eq <esperado> <obtido> [mensagem]
+  +assert_eq() {
+  +  if [ "$1" != "$2" ]; then
+  +    _test_fail "${3:-assert_eq}: esperado [$1], obtido [$2]"
+  +    return 1
+  +  fi
+  +}
+  +
+  +# assert_contains <texto> <trecho> [mensagem]
+  ... (truncated)
+  +224 -0
+
+📄 .claude/skills/devcontainer/templates/answers.env.example
+  @@ -0,0 +1,54 @@
+  +# Respostas do PROJETO para a skill devcontainer — vira .devcontainer/devcontainer.answers.env
+  +# e é VERSIONADO: todo dev que abre o container recebe o mesmo ambiente.
+  +#
+  +# Formato: uma linha DC_CHAVE=valor; listas separadas por espaço e entre aspas duplas.
+  +# Sem $, crase, barra invertida ou ~: o arquivo é lido como texto, nada é executado.
+  +# Nunca coloque caminho absoluto, nome de usuário ou segredo aqui (é de todos).
+  +# Doutrina: .contexts/engineering/processes/devcontainer.md §2.3.
+  +
+  +# Versão deste formato. Obrigatória; hoje só existe 1.
+  +DC_SCHEMA_VERSION=1
+  +
+  +# Nome do projeto: só minúsculas, dígitos e hífen. Obrigatória.
+  +DC_PROJECT_NAME=meu-projeto
+  +
+  +# Raiz do app, relativa à raiz do repositório (. = a própria raiz). Sem .. e sem caminho
+  +# absoluto. Obrigatória.
+  +DC_APP_DIR=.
+  +
+  +# Paridade com produção. Obrigatória.
+  +#   stages   = o Dockerfile do app ganha os estágios base/dev/prod (recomendado)
+  +#   dev-only = Dockerfile só de dev em .devcontainer/ (projeto sem imagem de deploy própria)
+  +DC_PARITY=stages
+  +
+  +# Imagem base com tag explícita (nunca :latest nem sem tag). Obrigatória.
+  +DC_BASE_IMAGE=node:26.10.0-trixie-slim
+  +
+  +# Usuário não-root do container: node quando a base é node:*, senão dev. Obrigatória.
+  +DC_DEV_USER=node
+  +
+  +# Pacotes apt extras do estágio dev, separados por espaço. Opcional.
+  ... (truncated)
+  +54 -0
+
+📄 .claude/skills/devcontainer/templates/local.env.example
+  @@ -0,0 +1,23 @@
+  +# Preferências do DEV para a skill devcontainer — vira .devcontainer/devcontainer.local.env
+  +# e fica no .gitignore: é de quem está na máquina, outro dev não vê diff.
+  +#
+  +# Formato: uma linha DC_CHAVE=valor; listas separadas por espaço e entre aspas duplas.
+  +# Sem $, crase, barra invertida ou ~: o arquivo é lido como texto, nada é executado.
+  +# Arquivo ausente = todos os defaults abaixo.
+  +# Doutrina: .contexts/engineering/processes/devcontainer.md §2.3.
+  +
+  +# Marketplaces do Claude Code instalados no container, itens nome|fonte separados por
+  +# espaço; fonte é owner/repo ou caminho absoluto (ex.: "ferramentas|acme/claude-tools").
+  +# Opcional; default vazio.
+  +DC_CLAUDE_MARKETPLACES=""
+  +
+  +# Plugins do Claude Code instalados no container, itens plugin@marketplace. Opcional;
+  +# default vazio.
+  +DC_CLAUDE_PLUGINS=""
+  +
+  +# Pasta compartilhada com o container: parent (pasta que contém o projeto), off ou um
+  +# caminho absoluto. / e a sua home são recusados. Default: parent.
+  +DC_SHARED_FOLDER=parent
+  +
+  +# Firewall de saída do container: on | off. Default: off.
+  +DC_FIREWALL=off
+  +23 -0

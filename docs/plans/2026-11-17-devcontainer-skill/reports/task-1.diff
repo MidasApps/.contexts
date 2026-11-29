@@ -1,0 +1,113 @@
+.claude/skills/deploy/SKILL.md                     |  2 +-
+ .contexts/engineering/MEMORY.md                    |  5 +-
+ ...st-stable-baseline-and-documented-exceptions.md |  1 +
+ .../0006-devcontainer-multi-stage-debian-base.md   | 67 ++++++++++++++++++++++
+ .contexts/engineering/decisions/README.md          |  5 +-
+ .contexts/engineering/stacks/runtime/node@26.md    |  4 +-
+ 6 files changed, 77 insertions(+), 7 deletions(-)
+
+--- Changes ---
+
+📄 .claude/skills/deploy/SKILL.md
+  @@ -17,7 +17,7 @@
+  -- **Runtime (ADR 0004):** build/CI/Docker em Node 26 (`node:26-alpine`); Functions deployam em `nodejs24` (exceção E1). Pins em `@.contexts/engineering/MEMORY.md`.
+  +- **Runtime (ADR 0004, imagem pela ADR 0006):** build/CI/Docker em Node 26 (`node:26.10.0-trixie-slim`, Debian slim em `dev` e `prod`); Functions deployam em `nodejs24` (exceção E1). Pins em `@.contexts/engineering/MEMORY.md`.
+   - **Observability:** janela de 30 min pós-deploy com erro/latência/throughput (tabela "Ação ligada ao 5xx" em `processes/monitoring.md`). Alertas configurados antes de deploy de risco.
+   - **Smoke tests** automáticos pós-deploy (login, criação do recurso principal, leitura paginada); falha na janela de 30 min → rollback automático.
+   - **Janela de deploy:** evitar sexta à noite/feriados para mudanças de risco; combinar com on-call.
+  +1 -1
+
+📄 .contexts/engineering/MEMORY.md
+  @@ -9,7 +9,7 @@
+  -**ADRs:** [0001](decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md) (harness, IDs, secrets), [0002](decisions/0002-baseline-2026-09-version-and-naming-alignment.md) (pins e nomes entre camadas), [0003](decisions/0003-cross-doc-convention-conflicts-resolved.md) (qual documento vence em cada conflito) e [0004](decisions/0004-latest-stable-baseline-and-documented-exceptions.md) (política de última estável + exceções E1–E5) e [0005](decisions/0005-firestore-document-ids-use-automatic-ids.md) (ID automático no Firestore; ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`).
+  +**ADRs:** [0001](decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md) (harness, IDs, secrets), [0002](decisions/0002-baseline-2026-09-version-and-naming-alignment.md) (pins e nomes entre camadas), [0003](decisions/0003-cross-doc-convention-conflicts-resolved.md) (qual documento vence em cada conflito), [0004](decisions/0004-latest-stable-baseline-and-documented-exceptions.md) (política de última estável + exceções E1–E5), [0005](decisions/0005-firestore-document-ids-use-automatic-ids.md) (ID automático no Firestore; ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`) e [0006](decisions/0006-devcontainer-multi-stage-debian-base.md) (imagem Docker `node:26.10.0-trixie-slim`; `Dockerfile` em estágios `base` → `dev`/`prod`).
+   
+   ## Matriz de compatibilidade (baseline de produção)
+   
+  @@ -150,7 +150,7 @@
+  -## Decisions — 5 ADRs + índice
+  +## Decisions — 6 ADRs + índice
+   
+   - [README](decisions/README.md) — formato e numeração dos ADRs
+   - [0001 — Baseline 2026-07 + harness DDC](decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md) — uuidv7 no Postgres, using-ddc, plans, verification, hooks, remoção guard-secrets
+  @@ -158,6 +158,7 @@
+  +- [0006 — Imagem Debian slim + estágios dev/prod](decisions/0006-devcontainer-multi-stage-debian-base.md) — `node:26.10.0-trixie-slim` em `dev` e `prod` (supersede em parte a imagem Alpine da 0004); estágio `dev` gerado pela skill `devcontainer`
+   
+   ---
+   
+  +3 -2
+
+📄 .contexts/engineering/decisions/0004-latest-stable-baseline-and-documented-exceptions.md
+  @@ -5,6 +5,7 @@
+  +- **Superseded in part by:** [0006](0006-devcontainer-multi-stage-debian-base.md) (imagem Docker `node:26-alpine` → `node:26.10.0-trixie-slim`)
+   
+   ## Context
+   
+  +1 -0
+
+📄 .contexts/engineering/decisions/0006-devcontainer-multi-stage-debian-base.md
+  @@ -0,0 +1,67 @@
+  +# 0006. Imagem base Debian slim e Dockerfile em estágios dev/prod
+  +
+  +- **Status:** accepted
+  +- **Date:** 2026-11-17
+  +- **Deciders:** projeto DDC / dono do framework
+  +- **Tags:** `engineering`, `stacks`, `docker`, `devcontainer`
+  +- **Supersedes:** [0004](0004-latest-stable-baseline-and-documented-exceptions.md) (in part: imagem Docker `node:26-alpine` do item 3 da decisão). A política de última estável, o baseline Node 26.10.0 e as exceções E1–E5 da 0004 permanecem.
+  +
+  +## Context
+  +
+  +A 0004 fixou a imagem Docker de app/CI em `node:26-alpine`. O framework passa a ter uma skill `devcontainer` que instala, em qualquer projeto `.contexts`, o desenvolvimento em container com Claude Code (uma segunda conta isolada da do host) e quer **paridade dev↔prod**: o container de dev e a imagem de deploy saem do mesmo `Dockerfile`, da mesma base, com o mesmo runtime.
+  +
+  +As ferramentas do container de dev são distribuídas para glibc/Debian: o instalador nativo do Claude Code, `iptables` (firewall de saída do container), `zsh-in-docker` e o `.deb` do `git-delta`. No Alpine (musl) elas exigem trocas de pacote ou quebram. Manter prod em Alpine e dev em Debian deixa dois runtimes de libc diferentes entre o que o dev testa e o que vai para a nuvem, que é exatamente a classe de bug que a paridade quer eliminar (módulos nativos, resolução de DNS, `locale`).
+  +
+  +A tag `node:26.10.0-trixie-slim` existe no Docker Hub (conferida em 2026-11-17): Node 26.10.0, o baseline da 0004, sobre Debian 13 (trixie) slim.
+  +
+  +## Decision Drivers
+  +
+  +- Paridade dev↔prod: mesma base, mesma libc e mesmo runtime nos dois estágios.
+  +- Ferramentas do container de dev funcionando sem adaptação (Claude Code, `iptables`, `zsh-in-docker`, `git-delta`).
+  +- Um único `Dockerfile` por projeto, sem divergência entre a imagem de dev e a de deploy.
+  +- Pin exato do runtime, igual à `MEMORY.md` (Node 26.10.0), em vez de tag flutuante.
+  +- Tamanho de imagem de prod como custo aceitável, não como critério principal.
+  +
+  +## Considered Options
+  +
+  +1. **Alpine em tudo** (status quo da 0004): dev e prod em `node:26-alpine`.
+  +2. **Alpine em prod, Debian slim em dev**: cada estágio na base que lhe convém.
+  +3. **Debian slim em tudo**: `node:26.10.0-trixie-slim` em `base`, com estágios `dev` e `prod` derivados.
+  +
+  ... (truncated)
+  +67 -0
+
+📄 .contexts/engineering/decisions/README.md
+  @@ -3,7 +3,7 @@
+  -last_updated: 2026-09-28
+  +last_updated: 2026-11-17
+   ---
+   
+   # Decisions
+  @@ -19,8 +19,9 @@
+  -| [0004](0004-latest-stable-baseline-and-documented-exceptions.md) | Baseline na última versão estável, com exceções documentadas | accepted | 2026-09-28 |
+  +| [0004](0004-latest-stable-baseline-and-documented-exceptions.md) | Baseline na última versão estável, com exceções documentadas | accepted; imagem Docker superseded pela 0006 | 2026-09-28 |
+   | [0005](0005-firestore-document-ids-use-automatic-ids.md) | IDs de documento do Firestore usam o ID automático | accepted | 2026-09-28 |
+  +| [0006](0006-devcontainer-multi-stage-debian-base.md) | Imagem base Debian slim e Dockerfile em estágios dev/prod | accepted | 2026-11-17 |
+   
+   ## Como criar
+   
+  +3 -2
+
+📄 .contexts/engineering/stacks/runtime/node@26.md
+  @@ -265,7 +265,7 @@
+  -- Docker: imagem base `node:26-alpine` (ou `node:26-slim` se nativos forem necessários).
+  +- Docker: imagem base `node:26.10.0-trixie-slim` (Debian slim, a mesma em `dev` e `prod`; ver [ADR 0006](../../decisions/0006-devcontainer-multi-stage-debian-base.md)).
+   
+   ```yaml
+   - uses: actions/setup-node@v7
+  @@ -273,7 +273,7 @@
+  -FROM node:26-alpine
+  +FROM node:26.10.0-trixie-slim AS base
+   ```
+   
+   ## Exceção: Firebase Functions (nodejs24)
+  +2 -2

@@ -1,0 +1,54 @@
+.contexts/engineering/MEMORY.md                 |   3 +-
+ .contexts/engineering/processes/devcontainer.md | 187 ++++++++++++++++++++++++
+ 2 files changed, 189 insertions(+), 1 deletion(-)
+
+--- Changes ---
+
+📄 .contexts/engineering/MEMORY.md
+  @@ -139,7 +139,7 @@
+  -## Processes — 8 fluxos operacionais
+  +## Processes — 9 fluxos operacionais
+   
+   - [git](processes/git.md) — Trunk-Based, squash merge, rebase sync, main protegida
+   - [commits](processes/commits.md) — Conventional Commits 1.0.0, types/scope/breaking
+  @@ -149,6 +149,7 @@
+  +- [devcontainer](processes/devcontainer.md) — Container de dev com segunda conta do Claude, Dockerfile base/dev/prod, serviços por nome
+   
+   ## Decisions — 6 ADRs + índice
+   
+  +2 -1
+
+📄 .contexts/engineering/processes/devcontainer.md
+  @@ -0,0 +1,187 @@
+  +---
+  +title: Container de Desenvolvimento
+  +type: processes
+  +status: active
+  +scope: engineering
+  +last_updated: 2026-11-17
+  +---
+  +
+  +# Container de Desenvolvimento
+  +
+  +Este documento prescreve **por que** um projeto DDC roda o desenvolvimento dentro de um container com Claude Code, **como** esse container se relaciona com a imagem de deploy, **o que** ele isola e **até onde** vai a proteção. É a doutrina que a skill `devcontainer` aplica; a skill conduz as escolhas e gera os arquivos, este documento explica o modelo e os limites.
+  +
+  +Referências relacionadas: `@.contexts/engineering/decisions/0006-devcontainer-multi-stage-debian-base.md` (base Debian slim e `Dockerfile` em estágios), `@.contexts/engineering/processes/environments.md` (ambientes e paridade), `@.contexts/engineering/processes/deploy.md` (pipeline e imagem de deploy), `@.contexts/engineering/rules/security.md`, `@.contexts/engineering/contracts/secrets.md`.
+  +
+  +---
+  +
+  +## 1. Por quê
+  +
+  +Dois motivos, nesta ordem:
+  +
+  +1. **Segunda conta do Claude Code, isolada da do host.** O container tem o próprio Claude Code (CLI e extensão do VS Code), com conta, configuração, histórico, plugins e MCPs próprios. A conta do host continua no host. As duas trabalham no mesmo projeto ao mesmo tempo, e só a do container roda sem confirmações.
+  +2. **Paridade dev↔prod.** O container de dev e a imagem de deploy saem do **mesmo `Dockerfile`**, da mesma base e com o mesmo runtime. O que o dev testa é o que vai para a nuvem (ADR 0006).
+  +
+  +O container de dev **não é um quinto ambiente**. Ele é uma forma de rodar o ambiente `local` de `@.contexts/engineering/processes/environments.md` §1: dados sintéticos, emuladores, `APP_ENV=local`, `NODE_ENV=development`. Todas as regras de `local` continuam valendo, inclusive nunca apontar para `dev`, `staging` ou `prod` reais.
+  +
+  +---
+  +
+  +## 2. Modelo
+  +
+  +### 2.1. Um `Dockerfile`, estágios com dono
+  ... (truncated)
+  +187 -0
