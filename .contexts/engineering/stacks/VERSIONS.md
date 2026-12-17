@@ -2,12 +2,12 @@
 title: Versões medidas do baseline
 type: stacks
 status: active
-last_updated: 2026-11-13
+last_updated: 2026-12-17
 ---
 
 # Versões medidas
 
-Registro do que o npm e as páginas oficiais mostravam em **2026-09-28**. As linhas de `next`, `zod` e `vitest` (Vite) foram medidas de novo em **2026-11-13**; as demais seguem a medição de setembro. A matriz de produção está em `MEMORY.md`. Este arquivo é a evidência da medição, não um segundo baseline.
+Registro do que o npm e as páginas oficiais mostravam em **2026-09-28**. As linhas de `next` e `zod` foram medidas de novo em **2026-11-13**, e a de `vitest` (Vite) em **2026-12-17**; as demais seguem a medição de setembro. A matriz de produção está em `MEMORY.md`. Este arquivo é a evidência da medição, não um segundo baseline.
 
 Método: `npm view <pkg> version` e, para runtimes sem pacote npm, a página de release do fornecedor. Não usar a memória do modelo como fonte.
 
@@ -35,7 +35,7 @@ Reavalie antes de subir um pin. A coluna "por que não o mais novo" é parte do 
 | drizzle-orm | 0.45.3 | **0.45.3** | Ainda 0.x. drizzle-kit 0.31.11. |
 | PostgreSQL | 18.6 (2026-08-13). 18.5 não foi publicado. 19 beta 4 em 2026-09-24 | **18.6** | 19 não teve GA. pgvector 0.8.6 publica imagem `0.8.6-pg18`, não `pg19`. |
 | pgvector | 0.8.6 (2026-07-29) | **0.8.6** | Imagem `pgvector/pgvector:0.8.6-pg18`. |
-| vitest | 5.0.2 | **5.0.2** | Exige Node `^22.12 \|\| ^24 \|\| >=26` e Vite `^6.4 \|\| ^7 \|\| ^8` como peer. Vite medido: 8.3.8 em 2026-11-13 (8.3.3 corrige GHSA-587h-7wmj-h5pm). Linha 4.1 recebe só correção. |
+| vitest | 5.0.2 | **5.0.2** | Exige Node `^22.12 \|\| ^24 \|\| >=26` e Vite `^6.4 \|\| ^7 \|\| ^8` como peer. Vite medido: 8.4.4 em 2026-12-17 (8.3.3 corrige GHSA-587h-7wmj-h5pm; 8.3.7 corrige GHSA-p4f5-76q4-ffq7). Linha 4.1 recebe só correção. |
 | @playwright/test | 1.63.0 | **1.63.0** | — |
 | @playwright/experimental-ct-react | 1.62.1 | não adotado | **E5:** depende de `experimental-ct-core` exato 1.62.1, uma versão atrás do `@playwright/test`. Teste de componente roda no Vitest. |
 | ai | 7.0.120 | **7.0.120** | Exige Node >= 22. Peer Zod `^3.25.76 \|\| ^4.1.8`. |
