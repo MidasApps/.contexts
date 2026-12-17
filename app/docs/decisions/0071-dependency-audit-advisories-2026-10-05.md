@@ -51,3 +51,22 @@ Advisories published after the addenda above fail `pnpm audit --audit-level high
 | GHSA-3f7j-7jwc-fxfj | `systeminformation` | 5.33.14 | ≥ 5.33.16 | same |
 
 Next.js has no 16.3 backport, so the web app moves to the 16.4 minor. Each version is the newest one past pnpm's minimum release age, so `minimumReleaseAgeExclude` does not change. The framework's pins in `.contexts/engineering/MEMORY.md` (Next.js 16.3.6, "16.4 is canary"; Zod 4.6.5; the measured Vite 8.3.1) are now behind the catalog; updating them belongs to the framework, not to this decision.
+
+## Addendum (2026-12-17): `vite`, `cross-spawn`, `ws`, `websocket-driver`, `tar`
+
+On 2026-12-17 the local `pnpm audit --audit-level high` listed 2 critical and 32 high advisories, all published after the last green `main` run (2026-11-14), in four packages. GHSA-p4f5-76q4-ffq7 (critical, 2026-12-16: a network-exposed Vite dev server permits remote code execution) affects `vite >=8.3.0 <8.3.7`; the catalog's 8.3.8 was already patched.
+
+| Advisory | Package | Installed | Pinned | Reached through |
+|---|---|---|---|---|
+| GHSA-ghv9-86vm-4v8m (critical) and two high | `cross-spawn` | 7.0.6 | 7.1.2 | `@mastra/core > execa`, the `firebase-admin` glob chain (about 100 paths) |
+| GHSA-37g9-w4hg-h9qr | `ws` | 8.22.0 | 8.23.1 | `@mastra/core` |
+| GHSA-v36f-rjg3-3v46 (critical) and seven high | `websocket-driver` | 0.7.5 | 0.8.3 | `firebase > @firebase/database > faye-websocket` (client and services) |
+| 21 high (GHSA-25mm-r35j-6hgm, ...) | `tar` | 7.5.22 | 8.0.5 | `firebase-tools`, `firebase-tools > superstatic > re2 > node-gyp` |
+
+- The catalog `vite` moves to 8.4.4, the latest stable (ADR 0004); `vitest@5.0.2`, `@vitejs/plugin-react` and `@tailwindcss/vite` accept `^8`.
+- `cross-spawn` and `ws` are pinned by major (`cross-spawn@^7`, `ws@^8`), at the latest release of the line their consumers ask for. `cross-spawn` stays on 7.1.2 behind its latest (8.0.0) because every consumer asks for `^7`.
+- `websocket-driver` is pinned everywhere: its only parent, `faye-websocket`, accepts any version from 0.5.1.
+- `tar` is fixed only in 8.x, so the pin is scoped to the two parents that ask for `^7`. `node-gyp` never runs, because `re2`'s build is off in `allowBuilds`. `firebase-tools` packs App Hosting deploys with `tar.create`, which 8.x still exports for `require()`.
+- All pinned versions are older than pnpm's minimum release age, so `minimumReleaseAgeExclude` does not change.
+
+Each override is dropped once its parent depends on the patched version. After the pins, `pnpm audit --audit-level high` reports no high or critical advisory besides the two already ignored here.
