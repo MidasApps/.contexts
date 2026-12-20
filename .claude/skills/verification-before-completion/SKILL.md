@@ -43,6 +43,7 @@ Pular passo = claim inválida.
 | Conforme pin de stack | Read `MEMORY.md` (+ exceções E1–E5 do ADR 0004) ou stack doc | Memória do modelo |
 | Agent “terminou” | Diff/VCS ou arquivos alterados inspecionados | Relato do subagent |
 | Requirements met | Checklist do plano/task vs diff | “testes verdes” sozinho |
+| Publicado / mergeado (quando a entrega inclui publicar) | Checklist de evidências do fechamento na skill `pull-requests` (commit, push, PR, CI do SHA atual, merge, worktree, branch remota) | “abri o PR”, merge sem conferir `MERGED` |
 
 ## Red flags — PARE
 

@@ -4,7 +4,7 @@
 - **Date:** 2026-07-14
 - **Deciders:** projeto DDC / sessão de modernização do monorepo de contextos
 - **Tags:** `engineering`, `stacks`, `harness`, `claude-code`, `ssot`, `superpowers-inspired`
-- **Superseded in part by:** [0005](0005-firestore-document-ids-use-automatic-ids.md) (IDs de documento do Firestore).
+- **Superseded in part by:** [0005](0005-firestore-document-ids-use-automatic-ids.md) (IDs de documento do Firestore); [0006](0006-single-agentic-flow.md), proposed (conteúdo do SessionStart, caminho do ledger, `suggest-skills`/`grounding-warn` e inventário de hooks).
 
 ## Context
 

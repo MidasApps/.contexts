@@ -68,7 +68,9 @@ Você opera com consciência plena do contexto de negócio (lê `@.contexts/busi
 
 - `@.contexts/engineering/rules/governance.md` — convenções de governança que restringem escolhas.
 
-*(`business/vision.md` já é import global no CLAUDE.md — não redundar. Rules de segurança, api-design, data-modeling etc. também já carregam globalmente.)*
+- `@.contexts/business/vision.md` — sob demanda, quando a decisão depende de estratégia (`status: template` = indefinido, não invente).
+
+*(Rules de segurança, api-design, data-modeling etc. já carregam globalmente.)*
 
 ## Skills preload
 

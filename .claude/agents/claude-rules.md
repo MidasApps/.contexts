@@ -87,7 +87,7 @@ Aplique o template correspondente ao tipo. Tom imperativo absoluto: "sempre", "n
 ### Passo 4 — Persistência
 
 1. Salve em `.claude/rules/<basename>.md`.
-2. Se é nova rule always-active, oriente o usuário a adicioná-la na lista `rules sempre-ativas` do `CLAUDE.md`.
+2. Rule sem `paths` carrega sozinha em todo turn; o `CLAUDE.md` só aponta para `.claude/rules/` e não lista rules (ADR 0006). Avise o custo de contexto de uma rule always-active nova.
 3. Confirme: `Rule criada: .claude/rules/<basename>.md [always-active | path-scoped]`.
 
 ## Templates

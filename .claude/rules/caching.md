@@ -1,5 +1,5 @@
 ---
-paths: ["app/**","src/app/**","src/services/**","src/**/api/**","**/actions.ts","next.config.*"]
+paths: ["**/src/app/**","**/app/**/route.ts","**/app/**/page.tsx","**/app/**/layout.tsx","src/app/**","src/services/**","src/**/api/**","**/actions.ts","next.config.*"]
 ---
 # Caching — ativa em server/app
 

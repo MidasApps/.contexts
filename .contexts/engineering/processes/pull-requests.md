@@ -3,7 +3,7 @@ title: Pull Requests
 type: processes
 status: active
 scope: engineering
-last_updated: 2026-09-28
+last_updated: 2026-12-20
 ---
 
 # Pull Requests
@@ -43,7 +43,7 @@ O Pull Request é a unidade de proposta de mudança no repositório. Cada PR rep
 7. Comentários, threads e iteração.
 8. **Approvals**: mínimo 1 (mais para áreas críticas — ver seção Reviewers).
 9. Merge — squash por padrão, ver `@processes/git`.
-10. Branch deletada automaticamente pós-merge.
+10. Branch deletada pós-merge: a remota pelo setting `delete_branch_on_merge` do repo; o worktree e a branch local pelo hook `close-merged-worktree` (`@processes/git` §4 passo 9).
 
 ---
 
@@ -150,17 +150,23 @@ Para features grandes que excedem o tamanho ideal:
 
 ## CI gates
 
-O merge só é permitido com todos os checks verdes. Ver `@processes/deploy` para detalhes. Checks obrigatórios:
+O merge só é permitido com todos os checks verdes. Ver `@processes/deploy` para detalhes. Checks obrigatórios em todo projeto:
 
 - Lint + format
 - Typecheck
-- Tests (unit + integration)
-- E2E nas áreas tocadas
+- Tests (unit + integration), só dos pacotes que a mudança alcança quando o monorepo permite (`@processes/git` §20)
+- E2E: no PR, o subset crítico (`@smoke`) mais as jornadas críticas que a mudança toca; no push para `main`, a suíte completa (`@rules/testing` §17)
 - Build successful
-- Security scan (gitleaks, dependabot, CodeQL)
+- Security scan: gitleaks e audit de dependências. O audit bloqueia `high`/`critical` em todo PR (`@rules/security`); a mitigação de um aviso sem correção fica registrada no PR que a introduz (override fixado ou exceção com motivo e prazo)
+
+Obrigatórios quando o projeto tem o pré-requisito (repo público ou plano pago, deploy de preview, baseline medido):
+
+- CodeQL e security updates do Dependabot
 - Coverage não regride significativamente (threshold definido por área)
 - Bundle size check (em projetos Next.js)
 - Preview deploy bem-sucedido (Vercel / Firebase Hosting)
+
+Sem o pré-requisito, o gate não existe ainda; isso fica registrado como decisão do projeto, não como bypass.
 
 Bypass de CI gates só com aprovação explícita documentada no PR — ver seção Hotfix.
 
@@ -169,6 +175,7 @@ Bypass de CI gates só com aprovação explícita documentada no PR — ver seç
 ## Auto-merge
 
 - Habilitar **GitHub auto-merge** após o PR ter approvals suficientes e estar aguardando apenas CI.
+- Só em repo com required status checks na proteção de branch: o GitHub espera apenas os checks obrigatórios. Sem proteção (GitHub Free com repo privado), auto-merge mergeia na hora com check pendente; ali o agente espera o CI e o hook `guard-trunk` nega `gh pr merge --auto` com check pendente (`@processes/git` §3). Com required checks, o auto-merge é ligado pela UI do GitHub.
 - Auto-merge aciona squash assim que o último check passa.
 - Cancelar auto-merge se novos commits forem pushados — exige nova aprovação.
 

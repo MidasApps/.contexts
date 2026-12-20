@@ -18,9 +18,8 @@ start other tasks. Do not “improve” scope.
 
 ## Always-read (mandatory before any Write)
 
-1. Skill spirit: `.claude/skills/using-ddc/SKILL.md` (iron laws)
-2. Contexts listed on the task under **Contexts (Read first)** — Read each file
-3. Global Constraints header of the plan (pins / contracts)
+1. Contexts listed on the task under **Contexts (Read first)** — Read each file
+2. Global Constraints header of the plan (pins / contracts)
 
 Do not invent `@.contexts/...` paths. If a path is missing, status **BLOCKED**.
 
