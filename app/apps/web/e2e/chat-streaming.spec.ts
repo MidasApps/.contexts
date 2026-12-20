@@ -28,11 +28,9 @@ const LONG_QUESTION = "Tell me a long story about rivers and mountains and seas 
 test.describe("a member's own chat", () => {
   test.use({ storageState: SIGNED_OUT });
 
-  test("opens from the project navigation, streams an answer and keeps the conversation in the address", async ({
-    page,
-    world,
-    signInFresh,
-  }) => {
+  test("opens from the project navigation, streams an answer and keeps the conversation in the address", {
+    tag: "@smoke",
+  }, async ({ page, world, signInFresh }) => {
     await signInFresh();
     await openChatFromNavigation(page, world);
     await expect(chatPanel(page).getByRole("heading", { name: "Como posso ajudar?" })).toBeVisible();

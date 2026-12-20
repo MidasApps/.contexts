@@ -2,6 +2,10 @@
   "$schema": "https://turborepo.com/schema.json",
   // Agent guidance lives in ../.contexts; stop turbo from maintaining a root AGENTS.md.
   "agentGuidance": false,
+  // `turbo run --affected` (pull requests in CI) only sees package files and lockfile entries;
+  // these root files change every package's toolchain, install or module catalog, so they select
+  // every package.
+  "globalDependencies": [".nvmrc", ".npmrc", ".pnpmfile.cjs", "pnpm-workspace.yaml", "*.modules.ts"],
   "tasks": {
     // Public client config is inlined into the web and desktop bundles, so it keys the cache
     // (a dev build and an e2e build are different outputs).

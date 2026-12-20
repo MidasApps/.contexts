@@ -37,7 +37,7 @@ test.describe("a user who is not platform staff", () => {
     });
   }
 
-  test("the admin API answers 403 to an organization owner", async ({ ownerApi }) => {
+  test("the admin API answers 403 to an organization owner", { tag: "@smoke" }, async ({ ownerApi }) => {
     for (const path of [
       "/v1/admin/overview",
       "/v1/admin/organizations",

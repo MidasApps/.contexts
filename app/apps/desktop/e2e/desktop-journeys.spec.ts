@@ -19,7 +19,11 @@ const openFromPalette = async (page: Page, option: string): Promise<void> => {
   await palette.getByRole("option", { name: option, exact: true }).click();
 };
 
-test("signs in, lands in the last organization and signs out", async ({ page, world, createUser }) => {
+test("signs in, lands in the last organization and signs out", { tag: "@smoke" }, async ({
+  page,
+  world,
+  createUser,
+}) => {
   const user = await createUser({ label: "Desk", organizations: [{ id: world.beta.id }, { id: world.alpha.id }] });
   await page.goto(`/o/${world.alpha.id}`);
   await expect(page).toHaveURL(/\/sign-in\?next=/);

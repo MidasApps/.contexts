@@ -24,7 +24,7 @@ const holdRequests = async (page: Page, pattern: string | RegExp) => {
 test.describe("switching context", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("switches organization and project from the sidebar; breadcrumbs follow", async ({
+  test("switches organization and project from the sidebar; breadcrumbs follow", { tag: "@smoke" }, async ({
     page,
     world,
     createUser,
