@@ -61,7 +61,8 @@ Preferência de leitura (ajuste ao caso):
 .contexts/engineering/contracts/<tema>.md
 .contexts/engineering/stacks/<...>.md
 .contexts/engineering/practices|architecture|processes/...
-.contexts/business/*  |  .contexts/product/*
+.contexts/business/*  |  .contexts/product/*   → status: template = indefinido
+app/docs/decisions/ ou docs/decisions/  → decisões do projeto (grep pelo tema)
 ```
 
 Confirme existência com Glob/Read. Caminhos canônicos de stack (exemplos):
@@ -83,20 +84,6 @@ Anuncie em uma linha: `Using <skill|context> to <purpose>`.
 ### 4. Só então implementar
 
 Auth → validate → authorize → act; schemas Zod; pins da MEMORY; sem path inventado.
-
-## Pins (produção)
-
-A matriz vive **só** em `@.contexts/engineering/MEMORY.md` (evidência de medição em
-`@.contexts/engineering/stacks/VERSIONS.md`). Leia lá antes de citar versão. Snapshot
-de orientação (2026-11-13), não fonte:
-
-- Node **26.10.0** em app/CI/Docker/tooling; deploy de Firebase Functions em `nodejs24` (E1).
-- TypeScript **7.0.2** (typescript-eslint na API do TS 6, E2); ESLint **9.39.5** (E3).
-- Next **16.4.6** + React **19.3.0**; Tailwind **4.3.3**; Zod **4.6.7**; Postgres **18.6** (`uuidv7()`).
-- Vitest **5.0.2**; Playwright **1.63.0** (sem component testing, E5); `ai@7.0.120`; `@mastra/evals` fora (E4).
-
-Política (ADR 0004): baseline = última estável; pacote atrás do `latest` só com linha
-de exceção no ADR 0004 (ou ADR novo). Pré-release não é versão.
 
 ## Red flags — PARE
 
@@ -121,8 +108,8 @@ Só pule o protocolo se o humano disser explicitamente para ignorar DDC/contexts
 
 ## Integração com hooks
 
-- **SessionStart (`startup|resume|clear|compact|fork`):** este skill é reinjetado — releia o espírito após compactação.
-- **suggest-skills:** sugestões de skill e de `@.contexts` são **dicas**, não substituto de Read.
+- **SessionStart (`startup|resume|clear|compact|fork`):** injeta só o resumo (leis, fluxo, gates) e o estado (templates, ADRs do projeto, ledger do plano, worktrees a conferir); o protocolo completo é este skill.
+- **guard-trunk:** nega push ou merge no main e `gh pr merge` sem CI verde. A leitura de `.contexts/` antes de codar não tem gate: é este protocolo (Mini checklist abaixo).
 - **Agents:** ao despachar subagent, passe lista explícita de `@.contexts/...` no brief.
 
 ## Mini checklist (todo turn de implementação)
@@ -139,3 +126,4 @@ Só pule o protocolo se o humano disser explicitamente para ignorar DDC/contexts
 - Qual documento vence em conflito de convenção: `@.contexts/engineering/decisions/0003-cross-doc-convention-conflicts-resolved.md`
 - Versões (última estável + exceções E1–E5): `@.contexts/engineering/decisions/0004-latest-stable-baseline-and-documented-exceptions.md`
 - IDs de documento do Firestore (ID automático; ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`): `@.contexts/engineering/decisions/0005-firestore-document-ids-use-automatic-ids.md`
+- Fluxo agêntico único (bootstrap curto, ledger do plano, gates de leitura e de trunk): `@.contexts/engineering/decisions/0006-single-agentic-flow.md`

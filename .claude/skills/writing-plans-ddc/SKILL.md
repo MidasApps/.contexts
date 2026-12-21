@@ -15,6 +15,7 @@ gosto duvidoso: paths exatos, contexts a ler, código/testes onde couber, DRY, Y
 
 **Pré-requisito:** `using-ddc` — classifique o pedido e leia SSOT relevante antes de planejar.
 Se ainda não há design/spec e a feature é net-new, alinhe escopo (e skill `sdd` / tech-lead) antes.
+Pedido ambíguo → uma pergunta por vez antes de escrever o plano; decisão durável → skill `decisions`.
 
 ## Onde salvar
 
@@ -22,6 +23,7 @@ Se ainda não há design/spec e a feature é net-new, alinhe escopo (e skill `sd
 docs/plans/YYYY-MM-DD-<feature-kebab>.md                     # plano ({PLAN_PATH})
 docs/plans/YYYY-MM-DD-<feature-kebab>/reports/task-<N>.md    # report do implementer ({REPORT_PATH})
 docs/plans/YYYY-MM-DD-<feature-kebab>/reports/task-<N>.diff  # diff da task ({DIFF_PATH}: `git diff <BASE_SHA>..<HEAD_SHA> > ...`)
+docs/plans/YYYY-MM-DD-<feature-kebab>/progress.md            # ledger do plano (o SessionStart mostra o final dele)
 ```
 
 - Planos são **efêmeros** (execução). Não são SSOT.
@@ -33,11 +35,15 @@ docs/plans/YYYY-MM-DD-<feature-kebab>/reports/task-<N>.diff  # diff da task ({DI
 ```markdown
 # [Feature] Implementation Plan
 
-> **For agentic workers:** Use skill `using-ddc` before coding. Prefer subagent-per-task
-> with templates in `writing-plans-ddc` (implementer + task-reviewer). Track progress in
-> `.claude/agent-memory/progress.md`.
+> **For agentic workers:** Use skill `using-ddc` before coding. Execute inline or delegated;
+> when delegated, use the templates in `writing-plans-ddc` (implementer + task-reviewer) and
+> dispatch the **Agent** named on each task. Track progress in `docs/plans/YYYY-MM-DD-<feature-kebab>/progress.md`.
 
 **Goal:** [uma frase]
+
+**Non-goals:** [o que fica de fora]
+
+**Critérios de aceite:** [verificáveis, um por linha]
 
 **Architecture:** [2–3 frases]
 
@@ -57,6 +63,8 @@ docs/plans/YYYY-MM-DD-<feature-kebab>/reports/task-<N>.diff  # diff da task ({DI
 
 ```markdown
 ### Task N: [nome]
+
+**Agent:** backend | frontend | full-stack | data-architect | qa | devops  <!-- obrigatório na execução delegada; na inline é referência -->
 
 **Contexts (Read first):**
 - `@.contexts/engineering/...`
@@ -96,21 +104,23 @@ docs/plans/YYYY-MM-DD-<feature-kebab>/reports/task-<N>.diff  # diff da task ({DI
 
 1. Toda requirement do spec tem task?
 2. Global Constraints batem com MEMORY (versões)?
-3. Cada task tem Contexts obrigatórios?
+3. Cada task tem Contexts obrigatórios? Se a execução puder ser delegada, cada task tem **Agent:**?
 4. Placeholders? Eliminar.
 
 ## Handoff
 
 Após salvar o plano, oferecer:
 
-1. **Subagent-driven** (recomendado) — 1 implementer por task + task-reviewer  
+1. **Subagent-driven** (recomendado) — por task, despache `Agent(subagent_type=<Agent da task>, prompt=implementer-brief preenchido)`;
+   revise com `Agent(subagent_type=code-reviewer, prompt=task-reviewer-brief preenchido)`.
    Templates: `implementer-brief.md`, `task-reviewer-brief.md` nesta pasta. `{PLAN_PATH}`, `{REPORT_PATH}` e `{DIFF_PATH}` seguem os paths de **Onde salvar**.
 2. **Inline** — executar na sessão com checkpoints e `verification-before-completion`.
 
 ## Progress ledger
 
-Após cada task completa e review limpa, append em  
-`.claude/agent-memory/progress.md`:
+Após cada task completa e review limpa, append no ledger do plano,
+`docs/plans/YYYY-MM-DD-<feature-kebab>/progress.md` (um ledger só; depois de compact ou resume,
+confie nele e no `git log`, não na memória do chat):
 
 ```markdown
 - YYYY-MM-DD | Task N complete | plan: docs/plans/... | commits: abc..def | review: clean
@@ -122,5 +132,6 @@ Após cada task completa e review limpa, append em
 - `@.contexts/engineering/decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md` (harness, plans, ledger)
 - `@.contexts/engineering/decisions/0003-cross-doc-convention-conflicts-resolved.md` (qual doc vence)
 - `@.contexts/engineering/decisions/0004-latest-stable-baseline-and-documented-exceptions.md` (versões)
+- `@.contexts/engineering/decisions/0006-single-agentic-flow.md` (ledger do plano, agente por task na execução delegada)
 - `@.contexts/engineering/practices/sdd.md` / skill `sdd`
 - Skills: `using-ddc`, `verification-before-completion`, `tdd`

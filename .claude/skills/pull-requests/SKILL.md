@@ -31,8 +31,32 @@ PRs são unidade de revisão e merge. Pequenos, focados, descritos claramente. C
 3. Antes de marcar ready: `git fetch origin && git rebase origin/main`, CI local, self-review do diff.
 4. Abrir PR (Draft enquanto WIP) com template preenchido.
 5. Pedir review do code-owner; responder feedback em horas, não dias.
-6. CI verde + approvals → merge (squash conforme política).
-7. Deletar branch após merge.
+6. CI verde do SHA atual + approvals → `gh pr merge <n> --squash --match-head-commit <sha>` (`<sha>` = `headRefOid` que você conferiu: se alguém pushar no meio, o merge falha em vez de levar outra revisão). O hook `guard-trunk` nega check em fail, cancel ou pending e PR sem nenhum check verde reportado; espere com `gh pr checks <n> --watch --fail-fast`. **Sem `--auto` com check pendente:** o hook nega, porque o GitHub só espera checks obrigatórios e, sem proteção de branch (Free privado), o `--auto` mergearia na hora. Repo pago com required checks que queira auto-merge usa a UI do GitHub (processo `pull-requests`, § Auto-merge) ou ajusta o hook no projeto.
+7. Fechar worktree e branch local: o hook `close-merged-worktree` faz isso depois do merge quando prova que o PR é deste clone e que a ponta local é o `headRefOid`; se recusar, a mensagem diz o motivo e, só com a prova, o comando condicional (`git update-ref -d refs/heads/<b> <sha>`). A branch remota sai pelo `delete_branch_on_merge` do repo.
+
+## Fechamento: checklist de evidências
+
+Entrega que inclui publicar só está pronta com a evidência de cada linha, fresca (skill `verification-before-completion`). Linha sem evidência é pendência explícita no relato, não "pronto".
+
+| Etapa | Evidência |
+|---|---|
+| Branch | `git rev-parse --abbrev-ref HEAD` = `<type>/<slug>`, criada de `origin/main` atualizada |
+| Commit | SHA de `git log -1 --format=%H`; header Conventional (hook `guard-conventional-commit`) |
+| Push | `git rev-parse @{u}` = SHA local; upstream é `origin/<type>/<slug>`, nunca `main` |
+| PR | `gh pr view <n> --json number,url,baseRefName,headRefName,headRefOid`: base `main`, head a branch, `headRefOid` = SHA local |
+| CI | `gh pr checks <n>` verde para esse `headRefOid` (sem fail, cancel, pending; ao menos um pass) |
+| Merge | `gh pr merge <n> --squash --match-head-commit <sha>`; depois `gh pr view <n> --json state` = `MERGED` |
+| Worktree | mensagem do `close-merged-worktree` (removido) ou motivo registrado (sujo, sessão, ignorados) |
+| Branch remota | `git ls-remote --heads origin <b>` vazio, ou pendência explícita (`delete_branch_on_merge` desligado) |
+
+## Reconciliação: merge fora desta sessão
+
+Merge pela UI, por outra pessoa ou auto-merge concluído depois não gera evento local, e o hook não roda. Ao retomar a branch (ou quando o SessionStart listar o worktree):
+
+1. `git fetch --prune origin` e `gh pr view <b> --json state,headRefOid,baseRefName,url`.
+2. Prova do hook, a mesma do `@.contexts/engineering/processes/git.md` §4 passo 9: `state` = `MERGED`, o PR é do `origin` deste clone, base `main`, e `git rev-parse refs/heads/<b>` = `headRefOid`. `git branch -d`, `--merged` e upstream `[gone]` não provam integração depois de squash.
+3. Com a prova: do checkout principal, salve os ignorados que não se regeneram, `git worktree remove <wt>` (sem `--force`) e `git update-ref -d refs/heads/<b> <headRefOid>` (só apaga se a ponta ainda é essa).
+4. Sem a prova (ponta diferente, commits locais depois do merge, PR de outro repo): não apague; compare com `git log --oneline <headRefOid>..<b>` e decida com o humano.
 
 ## Anti-patterns
 - "Mega PR" de 3000 linhas → quebrar em série.

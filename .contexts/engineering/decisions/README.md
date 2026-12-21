@@ -3,7 +3,7 @@ title: Decisions
 type: decisions
 status: active
 scope: engineering
-last_updated: 2026-09-28
+last_updated: 2026-12-15
 ---
 
 # Decisions
@@ -16,11 +16,12 @@ Cada ADR é **imutável** após accepted. Decisão superada gera ADR nova com `-
 
 | # | Título | Status | Data |
 |---|---|---|---|
-| [0001](0001-ddc-engineering-baseline-and-harness-enforcement.md) | Baseline de engenharia 2026-07 e enforcement do harness DDC | accepted; matriz de versões superseded pela 0002; IDs do Firestore pela 0005 | 2026-07-14 |
+| [0001](0001-ddc-engineering-baseline-and-harness-enforcement.md) | Baseline de engenharia 2026-07 e enforcement do harness DDC | accepted; matriz de versões superseded pela 0002; IDs do Firestore pela 0005; bootstrap, ledger e hooks pela 0006 (proposed) | 2026-07-14 |
 | [0002](0002-baseline-2026-09-version-and-naming-alignment.md) | Baseline de setembro de 2026 e alinhamento de nomes entre camadas | accepted; linha de runtime superseded pela 0004; IDs do Firestore pela 0005 | 2026-09-28 |
 | [0003](0003-cross-doc-convention-conflicts-resolved.md) | Conflitos de convenção entre documentos: qual vence | accepted | 2026-09-28 |
 | [0004](0004-latest-stable-baseline-and-documented-exceptions.md) | Baseline na última versão estável, com exceções documentadas | accepted | 2026-09-28 |
 | [0005](0005-firestore-document-ids-use-automatic-ids.md) | IDs de documento do Firestore usam o ID automático | accepted | 2026-09-28 |
+| [0006](0006-single-agentic-flow.md) | Fluxo agêntico único: bootstrap curto, ledger do plano e gates só no que já é obrigatório | proposed | 2026-12-15 |
 
 ## Como criar
 

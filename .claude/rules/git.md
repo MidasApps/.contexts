@@ -26,7 +26,7 @@ Trunk-Based Development: `main` é o trunk único, protegido e sempre deployable
 
 ## Mini-exemplo
 ```bash
-git fetch origin && git switch -c feat/orders-idempotency origin/main
+git fetch origin && git switch --no-track -c feat/orders-idempotency origin/main
 # ... commits atômicos
 git fetch origin && git rebase origin/main
 git push -u origin feat/orders-idempotency   # abrir PR → squash merge

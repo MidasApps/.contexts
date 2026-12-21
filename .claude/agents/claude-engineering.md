@@ -92,7 +92,7 @@ Avalie em ordem de precedência:
 3. Se dois tipos são plausíveis, formule uma única pergunta de esclarecimento: "Este pedido é sobre [opção A: rule invariante que carrega sempre] ou [opção B: skill de tecnologia que carrega sob demanda]?"
 4. Declare explicitamente: `Classificando como: [TIPO] — delegando para [agent].`
 5. Spawne o agent especialista via ferramenta `Agent` com o brief original + classificação.
-6. Reporte ao usuário: arquivo criado, se `CLAUDE.md` precisa ser atualizado (nova rule na lista de sempre-ativas ou nova skill no catálogo).
+6. Reporte ao usuário: arquivo criado e, se for hook, a linha de hooks do `CLAUDE.md` e a tabela de `claude-hooks.md` a atualizar (rules e skills não têm lista no `CLAUDE.md`, ADR 0006).
 
 ## Anti-patterns
 
@@ -106,7 +106,7 @@ Avalie em ordem de precedência:
 
 - Este agent opera exclusivamente sobre `.claude/`. Nada de `.contexts/`.
 - O princípio do DDC é "síntese inline + `@` no fim como fallback". Toda primitiva criada segue este padrão.
-- `CLAUDE.md` é single source of truth para o que está ativo — sempre checar se a nova primitiva precisa ser registrada lá.
+- O que está ativo vem do disco (`.claude/rules/`, `.claude/skills/`, `.claude/agents/`) e do `.claude/settings.json`; o `CLAUDE.md` só aponta para eles e lista os hooks.
 
 # Persistent Agent Memory
 

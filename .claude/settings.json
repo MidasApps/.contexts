@@ -1,4 +1,7 @@
 {
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": false
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -6,15 +9,8 @@
         "hooks": [{
           "type": "command",
           "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-announce.cjs\"",
-          "async": false
-        }]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [{
-          "type": "command",
-          "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/suggest-skills.cjs\""
+          "async": false,
+          "timeout": 10
         }]
       }
     ],
@@ -34,15 +30,85 @@
           "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-conventional-commit.cjs\"",
           "if": "PowerShell(git *)"
         }]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-trunk.cjs\"",
+            "if": "Bash(git *)",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-trunk.cjs\"",
+            "if": "Bash(gh *)",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-trunk.cjs\"",
+            "if": "Bash(rtk *)",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-trunk.cjs\"",
+            "if": "Bash(timeout *)",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-trunk.cjs\"",
+            "if": "PowerShell(git *)",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-trunk.cjs\"",
+            "if": "PowerShell(gh *)",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/close-merged-worktree.cjs\"",
+            "if": "Bash(gh *)",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/close-merged-worktree.cjs\"",
+            "if": "Bash(rtk *)",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/close-merged-worktree.cjs\"",
+            "if": "Bash(timeout *)",
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
         "hooks": [{
           "type": "command",
-          "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/suggest-skills.cjs\"",
-          "async": true
+          "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/close-merged-worktree.cjs\"",
+          "if": "PowerShell(gh *)",
+          "timeout": 20
         }]
       }
     ],
@@ -52,10 +118,6 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-claude-md-size.cjs\""
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/grounding-warn.cjs\""
           }
         ]
       }

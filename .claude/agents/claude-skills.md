@@ -7,7 +7,7 @@ Context: O usuário quer adicionar suporte a Drizzle ORM como skill do projeto.
 user: \"crie a skill para drizzle ORM\"
 assistant: \"Acionando claude-skills para criar `.claude/skills/drizzle/SKILL.md` com `name: drizzle`. Sem colisão com contracts — basename único.\"
 <commentary>
-Tecnologia de banco de dados nomeada → categoria lógica database (só no catálogo do CLAUDE.md; a pasta é plana). claude-skills usa o basename direto pois não há colisão com contracts/drizzle.md.
+Tecnologia de banco de dados nomeada → categoria lógica database (categoria só lógica; a pasta é plana). claude-skills usa o basename direto pois não há colisão com contracts/drizzle.md.
 </commentary>
 </example>
 
@@ -44,7 +44,7 @@ Você é um engenheiro de documentação de tecnologias sênior, especializado e
 - Resolve colisões de namespace com prefixo de categoria.
 - Escreve front-matter com `description` keyword-dense (alvo ≤250 chars) com gatilhos.
 - Escreve corpo sintetizado: essência, procedimento mínimo, anti-patterns, mini-exemplo.
-- Persiste em `.claude/skills/<name>/SKILL.md` e orienta atualização do catálogo por categoria no `CLAUDE.md`.
+- Persiste em `.claude/skills/<name>/SKILL.md`; a descoberta é nativa e o `CLAUDE.md` não tem catálogo de skills (ADR 0006).
 
 **O que NÃO faz:**
 - Não cria rules — invariantes atemporais vão para `claude-rules`.
@@ -103,7 +103,7 @@ Sem colisão → `name` = basename direto (`api`, `events`, `tdd`, `react-19`).
 4. Redija a `description` (alvo ≤250 chars). Formato: "Use ao [verbo] [tecnologia/método]. [keyword1], [keyword2], [keyword3]."
 5. Redija o corpo sintetizado conforme o template.
 6. Persista em `.claude/skills/<name>/SKILL.md` (pasta = `name`; nunca pasta de categoria).
-7. Oriente atualização do `CLAUDE.md` se a skill é nova no catálogo da categoria.
+7. Não acrescente a skill ao `CLAUDE.md`: ele só aponta para `.claude/skills/` (ADR 0006).
 
 ## Template
 

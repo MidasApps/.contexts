@@ -3,7 +3,7 @@ title: Git Workflow
 type: processes
 status: active
 scope: engineering
-last_updated: 2026-09-28
+last_updated: 2026-12-20
 ---
 
 # Git Workflow
@@ -67,23 +67,29 @@ A branch `main` é protegida no nível do remote. Regras enforce:
 - **Force push proibido** em `main` sem exceção.
 - **Deletion proibida** de `main`.
 
+No GitHub Free com repo privado não há proteção de branch no remote (a API devolve 403). Ali, o hook `guard-trunk` aplica localmente só três destas regras: sem direct push e sem force push no `main` (nega push com destino `main`, inclusive o implícito pelo upstream, e merge ou pull de outra branch com o `main` em checkout) e status checks verdes antes do merge (nega `gh pr merge` com check em fail, cancel ou pending, inclusive com `--auto`, e quando o GitHub responde que o PR não tem nenhum check verde; erro técnico de `gh` ou rede libera). O `--auto` é negado com check pendente porque o GitHub só espera os checks obrigatórios da proteção de branch: sem proteção, ele mergearia na hora. Repo pago com required checks que queira auto-merge usa a UI do GitHub. O CI roda os checks no PR. Review approval e branch up-to-date não são aplicados pelo hook: dependem do time e do CI.
+
 ---
 
 ## 4. Ciclo de vida de uma working branch
 
 ```
 1. git fetch origin
-2. git switch -c feat/<descricao> origin/main
+2. git switch --no-track -c feat/<descricao> origin/main
+   (isolado: git worktree add --no-track -b feat/<descricao> ../<repo>-wt-<descricao> origin/main)
 3. <commits atômicos, cada um build/test verde>
 4. git fetch origin && git rebase origin/main
 5. git push -u origin feat/<descricao>
 6. abrir PR (ver @processes/pull-requests)
 7. revisão e CI
-8. squash merge em main
-9. git push origin --delete feat/<descricao>  (ou auto-delete via repo settings)
+8. gh pr merge <n> --squash --match-head-commit <sha>  (só com os checks verdes desse sha)
+9. fechar worktree e branch local (hook close-merged-worktree; manual abaixo)
 ```
 
-Branches remotas são deletadas automaticamente após merge (configurar em repo settings).
+- **Passo 2.** `--no-track` evita que a branch nasça com upstream `origin/main`: sem ele, um `git push` sem refspec antes do `push -u` do passo 5 mira o `main` (com `push.default=upstream`, chega lá).
+- **Passo 8.** `gh pr merge <n> --squash --match-head-commit <sha>`, com `<sha>` = o `headRefOid` cujos checks você conferiu: push no meio faz o merge falhar em vez de levar outra revisão.
+- **Passo 9.** A prova de integração é `gh pr view <n> --json state,headRefOid,baseRefName,url` com `MERGED`, PR do `origin` deste clone (não fork, não outro repo), base `main` e `headRefOid` **igual** à ponta local (`git rev-parse refs/heads/<b>`). Ancestral não basta: pode ser branch reaproveitada. Depois do squash o `git branch -d` falha por design e, quando passa, prova só integração ao upstream da própria branch, não ao `main`. Depois de `gh pr merge`, o hook `close-merged-worktree` aplica essa prova, revalida branch e worktree logo antes de remover e fecha só o que provou. Manual, a partir do checkout principal e só com a prova: `git worktree remove ../<repo>-wt-<descricao> && git update-ref -d refs/heads/feat/<descricao> <headRefOid>` (o `update-ref` com o SHA esperado só apaga se a ponta ainda é essa; nunca `git branch -D`). Antes, salve os ignorados que não se regeneram (`git -C <wt> ls-files --others --ignored --exclude-standard --directory`; `.env*`, dados de emulator, `build/`, `dist/`): o `worktree remove` os apaga, e o hook recusa fechar enquanto existir ignorado fora de `node_modules/`, `.next/` e `.turbo/`. Branch presa a um worktree só sai depois de remover o worktree. Merge feito pela UI, por outra pessoa ou por auto-merge posterior não dispara o hook: a reconciliação, com a mesma prova, está na skill `pull-requests`.
+- **Branch remota.** Sai pela configuração do repo, que precisa ser ligada uma vez por repo (no Free vem desligada): `gh api -X PATCH repos/{owner}/{repo} -F delete_branch_on_merge=true`.
 
 ---
 
@@ -311,6 +317,7 @@ Layout do repositório (monorepo com workspaces vs `src/` único): **a definir p
 | Branch stale | >30 dias sem atividade → alerta automático ou cleanup |
 | PR stale | >7 dias sem update → escalar ao autor ou fechar |
 | Branches merged | Deletar remoto automaticamente após merge |
+| Worktree | Fechado no merge com a prova do §4 passo 9. Upstream `[gone]` e branch contida em `origin/main` são sinais, não prova: o SessionStart lista, e o worktree só sai depois de `gh pr view <b> --json state,headRefOid` mostrar `MERGED` com `headRefOid` igual à ponta local. `git branch -d` não serve de prova: depois de squash recusa branch integrada e pode aceitar branch integrada só ao próprio upstream. Antes de `git worktree remove`, salve os arquivos ignorados que não se regeneram (`.env*`, dados de emulator, `build/`, `dist/`). Worktree sem commits ainda fica (pode ser de outra sessão) |
 | Histórico de releases | Preservado via tags `vX.Y.Z`, nunca via branches |
 
 Auditoria mensal: listar branches remotas, identificar stale, agir.
