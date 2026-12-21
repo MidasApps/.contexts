@@ -1,55 +1,22 @@
 # Projeto sob DDC Framework v1.1.1
 
-## Norte estratégico (sempre-ativo)
-@.contexts/business/vision.md
-@.contexts/business/glossary.md
-@.contexts/business/compliance.md
+## Negócio e produto (leitura sob demanda, sem import)
+- `.contexts/business/` e `.contexts/product/` são lidos quando a tarefa toca o tema. O projeto volta a importar aqui só o arquivo que preencheu e quer sempre ativo.
+- Arquivo com `status: template` no frontmatter é indefinido: não invente, declare a lacuna.
+- Uma subpasta `.contexts/product/<produto>/` vence o template da raiz (ADR 0003: o mais específico vence).
+- Até o projeto preencher: todo dado de usuário é PII sob LGPD; UI em Tailwind 4 + shadcn `new-york` com Radix, sem inventar tokens; copy neutra, clara e sem gíria.
 
-## Produto (sempre-ativo)
-@.contexts/product/vision.md
-@.contexts/product/tone-of-voice.md
-@.contexts/product/design-system.md
-@.contexts/product/persona.md
-
-## Rules sempre-ativas
-As rules em `.claude/rules/` sem `paths` carregam automaticamente em todo turn:
-security, validation, error-handling, observability, migration, data-modeling,
-testing, api-design, grounding, schemas, ai-friendly-code, git, commits, environments.
-
-Rules path-scoped (development, documentation, governance, performance,
-accessibility, state-management, caching, internationalization) carregam quando
-o arquivo trabalhado bate o glob.
-
-## Skills (descoberta por demanda — invoque pelo `name:` do SKILL.md)
-Layout plano: `.claude/skills/<name>/SKILL.md` (Claude Code não descobre subpastas). Categorias abaixo são só agrupamento lógico.
-- **Architecture**: fsd, feature-based, atomic-design, hexagonal, ddd, clean-architecture
-- **Practices**: tdd, bdd, sdd, clean-code, **verification-before-completion** *(ai-friendly-code virou rule)*
-- **Stacks**: node-26, typescript-7, next-16, react-19, tailwind-4, shadcn-ui, radix-ui, zod-4, zustand-5, openai, anthropic, gemini, openai-sdk, anthropic-sdk, google-genai-sdk, vercel-ai-sdk, mastra-sdk, harness-engineering, firebase-functions, vitest, playwright, **database-firebase-firestore, database-postgres, database-pgvector, database-bigquery** *(prefixo por colisão com contracts)*
-- **Contracts**: api, events, secrets, **contracts-firebase-firestore, contracts-postgres, contracts-pgvector, contracts-bigquery** *(schemas virou rule)*
-- **Processes**: **using-ddc** *(bootstrap)*, **writing-plans-ddc** *(planos + briefs)*, deploy, release, monitoring, rollback, pull-requests *(environments, git, commits viraram rule)*
-- **Business**: business-model, metrics, icp *(rebaixados do CLAUDE.md)*
-- **Product**: policies *(design-system e persona subiram para CLAUDE.md)*
-- **Decisions**: decisions
-
-## Agents
-tech-lead, full-stack, backend, frontend, data-architect, qa, code-reviewer, devops,
-ddc-engineering, claude-engineering, claude-agents, claude-rules, claude-skills, claude-hooks.
-Cada um declara suas skills preload e contextos always-read em `.claude/agents/`.
-
-## Hooks
-Configurados em `.claude/settings.json`:
-- **session-start-announce** (SessionStart, inclusive `compact`) — **using-ddc** + catálogo + tail do progress ledger
-- **suggest-skills** (PostToolUse Edit/Write + UserPromptSubmit) — skills e `@.contexts`
-- **guard-conventional-commit** (PreToolUse Bash/PowerShell `git commit*`)
-- **check-claude-md-size** + **grounding-warn** (Stop)
+## Rules, skills, agents e hooks
+- Rules em `.claude/rules/`: sem `paths` carregam em todo turn; com `paths`, quando o arquivo bate o glob.
+- Skills em `.claude/skills/<name>/SKILL.md` (invoque pelo `name:`); agents em `.claude/agents/`.
+- Hooks em `.claude/settings.json`: session-start-announce (resumo + estado), guard-conventional-commit e guard-trunk (bloqueiam), close-merged-worktree (fecha worktree e branch após o merge, só com prova) e check-claude-md-size.
 
 ## Princípio operacional
 Não duplique nada. Sempre referencie via `@.contexts/...`. Atualize o `.contexts/`
 como single source of truth; `.claude/` apenas operacionaliza.
 
-**Bootstrap:** SessionStart carrega `using-ddc`. Fluxo multi-step: `writing-plans-ddc`
-→ implementer/reviewer briefs → ledger `.claude/agent-memory/progress.md` →
-`verification-before-completion` antes de claim de done.
+**Fluxo:** skill `using-ddc` → multi-step: `writing-plans-ddc` → execução inline ou delegada (na delegada, por task, `Agent(subagent_type=<Agent da task>)` com o implementer-brief e revisão com `code-reviewer`) → ledger `docs/plans/<YYYY-MM-DD-slug>/progress.md` → `verification-before-completion` antes de dizer pronto → PR e `gh pr merge --squash` com checks verdes (fechamento: skill `pull-requests`).
 
-**ADR (baseline + harness):** `@.contexts/engineering/decisions/0001-ddc-engineering-baseline-and-harness-enforcement.md`
-**ADRs vigentes de versão e convenção:** `.contexts/engineering/decisions/0003-cross-doc-convention-conflicts-resolved.md` (qual doc vence) e `.contexts/engineering/decisions/0004-latest-stable-baseline-and-documented-exceptions.md` (última estável + exceções E1–E5); `.contexts/engineering/decisions/0005-firestore-document-ids-use-automatic-ids.md` (Firestore usa ID automático; ULID só em `eventId`, `Idempotency-Key`, `X-Request-Id`). Índice: `.contexts/engineering/MEMORY.md`.
+**Superpowers:** neste projeto o fluxo é o do DDC. Não use superpowers:brainstorming, writing-plans, subagent-driven-development, executing-plans, using-git-worktrees nem finishing-a-development-branch, mesmo se o plugin for religado no `settings.local.json`.
+
+**ADRs:** índice em `.contexts/engineering/decisions/README.md` (0001 harness, 0003 qual doc vence, 0004 versões e exceções E1–E5, 0005 IDs do Firestore, 0006 fluxo agêntico) e `.contexts/engineering/MEMORY.md`. Decisões do projeto: `app/docs/decisions/` ou `docs/decisions/` (o SessionStart mostra qual existe).
