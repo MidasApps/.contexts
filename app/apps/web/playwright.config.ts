@@ -15,6 +15,18 @@ const CHAT_SPECS = /chat-[a-z-]+.spec.ts/;
 // The SP5 console journeys (/admin and /settings areas) run once, on chromium, like the chat ones.
 const CONSOLE_SPECS = /(admin|settings)-[a-z-]+\.spec\.ts/;
 const SINGLE_BROWSER_SPECS = [CHAT_SPECS, CONSOLE_SPECS];
+// E2E_SCOPE=smoke (pull requests in CI): only the critical journeys, tagged @smoke, on Desktop
+// Chrome (rules/testing.md §17); every other run keeps the full browser matrix below.
+const smokeOnly = process.env["E2E_SCOPE"] === "smoke";
+const SMOKE_PROJECTS = [
+  { name: "setup", testMatch: /global\.setup\.ts/ },
+  {
+    name: "smoke",
+    grep: /@smoke/,
+    use: { ...devices["Desktop Chrome"], storageState: owner },
+    dependencies: ["setup"],
+  },
+];
 
 // Playwright's config loader requires a default export.
 export default defineConfig({
@@ -42,53 +54,55 @@ export default defineConfig({
     screenshot: env.E2E_SCREENSHOTS ? "on" : "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: [
-    { name: "setup", testMatch: /global\.setup\.ts/ },
-    {
-      name: "chromium",
-      testIgnore: SINGLE_BROWSER_SPECS,
-      use: { ...devices["Desktop Chrome"], storageState: owner },
-      dependencies: ["setup"],
-    },
-    {
-      name: "firefox",
-      testIgnore: SINGLE_BROWSER_SPECS,
-      use: { ...devices["Desktop Firefox"], storageState: owner },
-      dependencies: ["setup"],
-    },
-    {
-      name: "webkit",
-      testIgnore: SINGLE_BROWSER_SPECS,
-      use: { ...devices["Desktop Safari"], storageState: owner },
-      dependencies: ["setup"],
-    },
-    {
-      name: "mobile-chrome",
-      testIgnore: SINGLE_BROWSER_SPECS,
-      use: { ...devices["Pixel 7"], storageState: owner },
-      dependencies: ["setup"],
-    },
-    // One at a time too: an eval or a chat turn of one journey held the single local agent runtime
-    // and the next journey's Mastra-backed pages loaded past their timeouts; serially 53 of 53 pass.
-    {
-      name: "console",
-      workers: 1,
-      testMatch: CONSOLE_SPECS,
-      use: { ...devices["Desktop Chrome"], storageState: owner },
-      dependencies: ["setup"],
-    },
-    // The chat journeys (SP4) run once, on chromium: each one streams through the agent runtime,
-    // and the browser matrix above already covers the shell they are mounted in. One at a time:
-    // with two or four streams on one local runtime next to the browsers and emulators, some
-    // turns never started streaming before their timeouts; serially all of them pass (follow-up #80).
-    {
-      name: "chat",
-      workers: 1,
-      testMatch: CHAT_SPECS,
-      use: { ...devices["Desktop Chrome"], storageState: owner },
-      dependencies: ["setup"],
-    },
-  ],
+  projects: smokeOnly
+    ? SMOKE_PROJECTS
+    : [
+        { name: "setup", testMatch: /global\.setup\.ts/ },
+        {
+          name: "chromium",
+          testIgnore: SINGLE_BROWSER_SPECS,
+          use: { ...devices["Desktop Chrome"], storageState: owner },
+          dependencies: ["setup"],
+        },
+        {
+          name: "firefox",
+          testIgnore: SINGLE_BROWSER_SPECS,
+          use: { ...devices["Desktop Firefox"], storageState: owner },
+          dependencies: ["setup"],
+        },
+        {
+          name: "webkit",
+          testIgnore: SINGLE_BROWSER_SPECS,
+          use: { ...devices["Desktop Safari"], storageState: owner },
+          dependencies: ["setup"],
+        },
+        {
+          name: "mobile-chrome",
+          testIgnore: SINGLE_BROWSER_SPECS,
+          use: { ...devices["Pixel 7"], storageState: owner },
+          dependencies: ["setup"],
+        },
+        // One at a time too: an eval or a chat turn of one journey held the single local agent runtime
+        // and the next journey's Mastra-backed pages loaded past their timeouts; serially 53 of 53 pass.
+        {
+          name: "console",
+          workers: 1,
+          testMatch: CONSOLE_SPECS,
+          use: { ...devices["Desktop Chrome"], storageState: owner },
+          dependencies: ["setup"],
+        },
+        // The chat journeys (SP4) run once, on chromium: each one streams through the agent runtime,
+        // and the browser matrix above already covers the shell they are mounted in. One at a time:
+        // with two or four streams on one local runtime next to the browsers and emulators, some
+        // turns never started streaming before their timeouts; serially all of them pass (follow-up #80).
+        {
+          name: "chat",
+          workers: 1,
+          testMatch: CHAT_SPECS,
+          use: { ...devices["Desktop Chrome"], storageState: owner },
+          dependencies: ["setup"],
+        },
+      ],
   webServer: [
     e2eWebServer(env, { webAppDir: import.meta.dirname }),
     // Started by path (a command in its folder), never imported: apps stay apart.

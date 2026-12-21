@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# A pull request keeps only its newest run. Every push to main keeps its own group, so a later
+# merge never cancels the run that proves the earlier one (main stays deployable, rule git).
 concurrency:
-  group: app-ci-${{ github.ref }}
+  group: app-ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -70,6 +72,59 @@ jobs:
           fi
           echo "Framework-only change since $base."
 
+  # What a pull request touches decides what it runs: a change outside app/ and the workflows
+  # (framework, root docs) skips the app jobs. The push to main and manual runs run everything.
+  changes:
+    name: what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.classify.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify the change
+        id: classify
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$PR_BASE_SHA" HEAD)"
+          printf '%s\n' "$changed"
+          app=false
+          if printf '%s\n' "$changed" | grep -qE '^(app/|\.github/workflows/)'; then app=true; fi
+          echo "app=$app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+  # The framework's own hooks (.claude/hooks, decision 0080 keeps the framework apart) carry
+  # node:test suites; they run on every change because they are fast and guard git operations.
+  framework-hooks:
+    name: framework hook tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Hook tests
+        working-directory: .
+        run: |
+          if ls .claude/hooks/*.test.cjs > /dev/null 2>&1; then
+            node --test .claude/hooks/
+          else
+            echo "No hook tests in .claude/hooks."
+          fi
+
   secret-scan:
     name: secret scan (gitleaks)
     runs-on: ubuntu-24.04
@@ -110,11 +165,15 @@ jobs:
 
   checks:
     name: lint, typecheck, test, contracts
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # turbo --affected compares against the pull request base.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -124,16 +183,35 @@ jobs:
         run: npm install -g pnpm@${{ env.PNPM_VERSION }}
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # High and critical block every run (rules/security.md: block merge without a registered
+      # mitigation); an advisory without a fix is mitigated by a pin or a recorded exception.
       - name: Audit dependencies (high and critical block)
         run: pnpm audit --audit-level high
       - name: Formatting (Biome, decision 0068)
         run: pnpm format:check
+      # Pull requests check only the packages their change reaches and their dependents
+      # (turbo --affected, processes/git.md §20); the push to main checks every package.
+      # Unit tests stop at the first failure on a pull request (rules/testing.md §18).
+      - name: Select packages
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "TURBO_SELECT=--affected" >> "$GITHUB_ENV"
+            echo "VITEST_FLAGS=--bail=1" >> "$GITHUB_ENV"
+          fi
       - name: Lint
-        run: pnpm lint
+        env:
+          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+        run: pnpm exec turbo run lint $TURBO_SELECT
       - name: Typecheck
-        run: pnpm typecheck
+        env:
+          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+        run: pnpm exec turbo run typecheck $TURBO_SELECT
       - name: Unit tests
-        run: pnpm test
+        env:
+          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+        run: pnpm exec turbo run test --concurrency=2 $TURBO_SELECT -- $VITEST_FLAGS
       - name: Contracts catalog is up to date
         run: pnpm contracts:check
       - name: Message catalogs are complete (i18n:check)
@@ -143,6 +221,8 @@ jobs:
   # tests also run on Node 24 (stacks/testing/vitest.md). Install needs Node 26 (engineStrict).
   functions-node24:
     name: functions unit tests on Node 24
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -168,6 +248,8 @@ jobs:
 
   emulators:
     name: emulator tests
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     # The SP3 gate suite (apps/mastra sp3-gate.emulator.test.ts) also needs Postgres:
@@ -220,6 +302,8 @@ jobs:
 
   postgres:
     name: postgres tests
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -269,6 +353,8 @@ jobs:
   # The native smoke test (`pnpm -F @core/desktop test:native`) stays local: it needs a display.
   desktop-check:
     name: desktop check (vite build + cargo check)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -326,6 +412,8 @@ jobs:
 
   evals:
     name: agent evals (fake models)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -357,6 +445,8 @@ jobs:
 
   e2e:
     name: e2e (Playwright)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     # About 500 web journeys (two retries in CI) plus desktop-web: 40 minutes ran out before the end.
     timeout-minutes: 75
@@ -391,8 +481,20 @@ jobs:
         run: npm install -g pnpm@${{ env.PNPM_VERSION }}
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # A pull request runs the critical journeys (tag @smoke) on Desktop Chrome; the push to main
+      # runs every journey on every browser (rules/testing.md §17, stacks/testing/playwright.md).
+      - name: Select the journeys
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "E2E_SCOPE=smoke" >> "$GITHUB_ENV"
+            echo "E2E_BROWSERS=chromium" >> "$GITHUB_ENV"
+          else
+            echo "E2E_BROWSERS=chromium firefox webkit" >> "$GITHUB_ENV"
+          fi
       - name: Install Playwright browsers
-        run: pnpm -F @core/web exec playwright install --with-deps chromium firefox webkit
+        run: pnpm -F @core/web exec playwright install --with-deps $E2E_BROWSERS
       # Placeholders only; scripts/e2e.ts overrides every target (emulators of
       # firebase.e2e.json, web on 3100, desktop preview on 1420, AI_MODE=fake).
       - name: Local env file
@@ -426,6 +528,8 @@ jobs:
   # `pnpm audit --prod --audit-level high` on the output.
   mastra-build:
     name: mastra build (output pins and audit)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -441,3 +545,37 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build the Mastra server
         run: pnpm -F @core/mastra build
+
+  # The one check a branch protection or ruleset requires: it fails when any job failed or was
+  # cancelled, and passes when every job passed or was skipped because the change does not reach
+  # it. A failed `changes` job fails it too, so a skip never hides a broken classification.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs:
+      - framework-guard
+      - changes
+      - framework-hooks
+      - secret-scan
+      - checks
+      - functions-node24
+      - emulators
+      - postgres
+      - desktop-check
+      - evals
+      - e2e
+      - mastra-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped on purpose
+        working-directory: .
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s' "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed="$(printf '%s' "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')"
+          if [ -n "$failed" ]; then
+            echo "::error::Jobs that did not pass: $failed"
+            exit 1
+          fi

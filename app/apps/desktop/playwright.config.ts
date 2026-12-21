@@ -10,6 +10,8 @@ import { defineConfig, devices } from "@playwright/test";
 // the emulators and exports the env read here. The native Tauri shell is Task 24's smoke test.
 const env = readE2eEnv();
 const isCi = process.env["CI"] !== undefined;
+// E2E_SCOPE=smoke (pull requests in CI): only the journeys tagged @smoke (rules/testing.md §17).
+const smokeOnly = process.env["E2E_SCOPE"] === "smoke";
 
 // Playwright's config loader requires a default export.
 export default defineConfig({
@@ -32,7 +34,13 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /global\.setup\.ts/ },
-    { name: "desktop-web", use: { ...devices["Desktop Chrome"] }, dependencies: ["setup"] },
+    // The grep sits on this project, not the config, so the setup project still seeds the world.
+    {
+      name: "desktop-web",
+      ...(smokeOnly ? { grep: /@smoke/ } : {}),
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["setup"],
+    },
   ],
   webServer: [
     // The web app is started by path (a command in its folder), never imported: apps stay apart.

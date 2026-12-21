@@ -5,7 +5,7 @@ import { expect, test } from "./web-test.ts";
 test.describe("authentication", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("signs in and lands in the last organization used", async ({ page, world, createUser }) => {
+  test("signs in and lands in the last organization used", { tag: "@smoke" }, async ({ page, world, createUser }) => {
     const user = await createUser({ label: "Auth", organizations: [{ id: world.beta.id }, { id: world.alpha.id }] });
     await signInThroughUi(page, user);
     await expect(page).toHaveURL(new RegExp(`/pt-BR/o/${world.alpha.id}$`));
@@ -23,7 +23,7 @@ test.describe("authentication", () => {
     await expect(page).toHaveURL(new RegExp(`/p/${world.alpha.projects.launch.id}$`));
   });
 
-  test("signs out and protected pages redirect to sign-in", async ({ page, world, createUser }) => {
+  test("signs out and protected pages redirect to sign-in", { tag: "@smoke" }, async ({ page, world, createUser }) => {
     const user = await createUser({ label: "Exit", organizations: [{ id: world.alpha.id }] });
     await signInThroughUi(page, user);
     await (await accountMenu(page, user.displayName)).click();
