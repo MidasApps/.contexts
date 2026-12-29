@@ -48,6 +48,7 @@ A 0002 deixou Node 26 e outros itens de fora "até estabilizar", sem uma regra g
 Correções de conformidade que **não alteram** a política nem as exceções; a decisão original permanece válida.
 
 - **2026-11-13 — Next.js 16.4, Zod 4.6.7 e Vite 8.3.8:** a linha "Next.js: 16.3.6 é o `latest`. 16.4 é canary" (em "Não são exceções") deixou de ser verdade. A 16.4.0 virou `latest` em 2026-10-06, e a 16.3 parou em 16.3.8 sem os patches de GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr e GHSA-p3m5-59mp-jv5r. Pela regra 1, o baseline passa a **next@16.4.6**, **zod@4.6.7** (GHSA-mrhx-c7xc-m3w5) e o Vite medido a **8.3.8** (GHSA-587h-7wmj-h5pm), todos `latest` em 2026-11-13. `MEMORY.md`, `stacks/VERSIONS.md`, os stacks e as skills foram atualizados. A E3 continua: `eslint-config-next@16.4.6` aceita `eslint >=9`, e `eslint-plugin-react@7.37.5` segue a última, com peer `^9.7`. Nenhuma exceção nova.
+- **2026-12-17 — Vite 8.4.4:** GHSA-p4f5-76q4-ffq7 (crítico, publicado em 2026-12-16: o servidor de desenvolvimento exposto na rede permite execução remota de código) afeta `vite >=8.3.0 <8.3.7`. O 8.3.8 medido em 2026-11-13 já tem a correção. Pela regra 1, o Vite medido passa a **8.4.4**, `latest` em 2026-12-17; `vitest@5.0.2` aceita `vite ^6.4 || ^7 || ^8`. `MEMORY.md`, `stacks/VERSIONS.md` e `stacks/testing/vitest.md` foram atualizados. Nenhuma exceção nova.
 
 ## References
 
