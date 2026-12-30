@@ -174,7 +174,8 @@ The file suffix says what a test needs (`.test.ts`, `.emulator.test.ts`,
 `.postgres.test.ts`, Playwright `e2e/*.spec.ts`); see
 `.contexts/engineering/rules/testing.md`. CI runs all of them
 (`.github/workflows/app-ci.yml`), plus `desktop-check` (desktop `vite build` and
-`cargo check --locked` on Linux).
+`cargo check --locked` on Linux), on pull requests into `main`, `developer`, `test`
+or `homologation` and on pushes to them.
 
 `pnpm test` runs two packages at a time (`--concurrency=2`). Each Vitest run
 already uses half the cores; with every package at once, jsdom renders starve

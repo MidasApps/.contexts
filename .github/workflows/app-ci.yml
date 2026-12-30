@@ -4,11 +4,12 @@
 # and installs use the committed lockfile.
 name: app-ci
 
+# Only the main branches: a working branch runs nothing until it has a pull request into one of them.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, developer, test, homologation]
   push:
-    branches: [main]
+    branches: [main, developer, test, homologation]
   workflow_dispatch:
 
 permissions:
